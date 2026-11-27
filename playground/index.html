@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="nl" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111a18">
+  <title>Buzz Playground · Drone Coding Challenge</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./playground.css">
+  <script type="module" src="./playground.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./" aria-label="Buzz Playground">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="m6 7 14 12M20 7 6 19"/>
+            <ellipse cx="5.5" cy="6.5" rx="3" ry="1.8"/><ellipse cx="20.5" cy="6.5" rx="3" ry="1.8"/>
+            <ellipse cx="5.5" cy="19.5" rx="3" ry="1.8"/><ellipse cx="20.5" cy="19.5" rx="3" ry="1.8"/>
+            <rect x="8" y="8.5" width="10" height="9" rx="3" fill="var(--brand-bg)"/>
+            <path d="M11 12v1.5m4-1.5v1.5" stroke-linecap="round"/>
+          </svg>
+        </span>
+        <span><strong>Buzz</strong><small>The Drone Assistant</small></span>
+      </a>
+      <div class="topbar-actions">
+        <div class="themes" role="group" aria-label="Kleurthema">
+          <button type="button" data-theme-option="light" aria-label="Licht thema" aria-pressed="false" title="Licht thema">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42m-11.3 11.3-1.42 1.42"/></svg>
+          </button>
+          <button type="button" data-theme-option="dark" aria-label="Donker thema" aria-pressed="true" title="Donker thema">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.9 13.35A9 9 0 0 1 10.65 3.1a9 9 0 1 0 10.25 10.25Z"/></svg>
+          </button>
+        </div>
+        <button type="button" class="button secondary reset" id="reset">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1.7 7.3M4 4v6h6"/></svg>
+          <span>Herstel</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="intro" aria-labelledby="title">
+      <div>
+        <div class="kicker">Drone Coding Challenge</div>
+        <h1 id="title">Buzz <span>Playground</span></h1>
+        <p>Your coding co-pilot. Test de expressies, bewegingen en spraak van Buzz.</p>
+      </div>
+      <button type="button" id="export" class="button primary">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
+        Exporteer SVG
+      </button>
+    </section>
+
+    <div class="workspace">
+      <section class="panel preview" aria-labelledby="preview-title">
+        <div class="panel-header">
+          <h2 id="preview-title">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/><circle cx="12" cy="12" r="3"/></svg>
+            Voorbeeld
+          </h2>
+          <output id="current-state" class="state-chip">In rust</output>
+        </div>
+        <div class="stage" id="stage" tabindex="0" role="group" aria-label="Vliegveld" aria-describedby="stage-hint">
+          <div class="reticle" aria-hidden="true"></div>
+          <span id="target-marker" aria-hidden="true" hidden></span>
+          <buzz-assistant id="buzz"></buzz-assistant>
+        </div>
+        <div class="stage-footer">
+          <span id="stage-hint">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 3 14 9-7 1-3 7-4-17Z"/></svg>
+            Klik of gebruik de pijltjestoetsen om Buzz te verplaatsen
+          </span>
+          <span class="coordinates" id="coordinates">X 0 · Y 0</span>
+        </div>
+      </section>
+
+      <section class="panel controls" id="controls" aria-labelledby="controls-title">
+        <div class="panel-header">
+          <h2 id="controls-title">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16m7-16v16m7-16v16M2 9h6m1 6h6m1-8h6"/></svg>
+            Bediening
+          </h2>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Instellingen">
+          <button type="button" id="tab-character" role="tab" aria-controls="panel-character" aria-selected="true">Karakter</button>
+          <button type="button" id="tab-motion" role="tab" aria-controls="panel-motion" aria-selected="false" tabindex="-1">Beweging</button>
+          <button type="button" id="tab-speech" role="tab" aria-controls="panel-speech" aria-selected="false" tabindex="-1">Spraak</button>
+        </div>
+        <div class="control-body">
+          <div id="panel-character" role="tabpanel" aria-labelledby="tab-character">
+            <fieldset>
+              <legend>Gezichtsuitdrukking</legend>
+              <div id="moods" class="moods"></div>
+            </fieldset>
+            <div class="state-control">
+              <label for="state">Gedragstoestand</label>
+              <select id="state"></select>
+            </div>
+            <div class="toggle-list">
+              <label class="toggle-row"><span>Volg de cursor</span><input id="follow-cursor" type="checkbox" role="switch"></label>
+              <label class="toggle-row"><span>Minder beweging</span><input id="reduced-motion" type="checkbox" role="switch"></label>
+            </div>
+          </div>
+          <div id="panel-motion" role="tabpanel" aria-labelledby="tab-motion" hidden>
+            <fieldset>
+              <legend>Animaties</legend>
+              <div id="animations" class="animation-grid"></div>
+            </fieldset>
+            <fieldset class="range-list">
+              <legend>Afstelling</legend>
+              <label><span>Zweefsnelheid <output></output></span><input type="range" min="0" max="3" step=".1" data-option="hoverSpeed"></label>
+              <label><span>Zweefhoogte <output></output></span><input type="range" min="0" max="12" step="1" data-option="hoverAmplitude"></label>
+              <label><span>Rotorsnelheid <output></output></span><input type="range" min="0" max="5" step=".05" data-option="rotorSpeed"></label>
+              <label><span>Kanteling <output></output></span><input type="range" min="-14" max="14" step="1" data-option="tilt"></label>
+              <label><span>Schaal <output></output></span><input type="range" min=".4" max="1.25" step=".05" data-option="scale"></label>
+            </fieldset>
+          </div>
+          <form id="panel-speech" role="tabpanel" aria-labelledby="tab-speech" hidden>
+            <label for="speech-text">Bericht aan je co-pilot</label>
+            <textarea id="speech-text" required rows="4" maxlength="400">Hey, co-pilot! Klaar voor onze volgende missie?</textarea>
+            <label for="duration">Zichtbaar (seconden, 0 blijft staan)</label>
+            <input id="duration" type="number" min="0" max="60" step=".5" value="7.5" required>
+            <label class="toggle-row"><span>Typanimatie</span><input id="typing" type="checkbox" role="switch" checked></label>
+            <div class="speech-actions">
+              <button type="submit" class="button primary">Laat Buzz spreken</button>
+              <button type="button" id="dismiss" class="button secondary">Sluit bericht</button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </div>
+
+    <div class="monitoring">
+      <section class="panel simulator" id="simulator" aria-labelledby="sim-title">
+        <div class="panel-header">
+          <h2 id="sim-title">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4M8 9l2 2-2 2m4 0h4"/></svg>
+            DCC Studio
+          </h2>
+          <span class="panel-note">Simulatie</span>
+        </div>
+        <div class="sim-body">
+          <div class="sim-actions">
+            <button type="button" class="button secondary" data-sim="diagnostic">Python-fout</button>
+            <button type="button" class="button secondary" data-sim="checkpoint">Checkpoint gehaald</button>
+            <button type="button" class="button secondary" data-sim="flight">Vlucht gestart</button>
+            <button type="button" class="button secondary" data-sim="landed">Vlucht beëindigd</button>
+          </div>
+        </div>
+      </section>
+      <section class="panel logs" aria-labelledby="log-title">
+        <div class="panel-header">
+          <h2 id="log-title">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 6 6-6 6m8 0h8"/></svg>
+            Eventconsole
+          </h2>
+          <button type="button" id="clear" class="text-button">Wis log</button>
+        </div>
+        <p id="log-empty">Buzz-events verschijnen hier.</p>
+        <ol id="event-log" aria-label="Buzz-events" tabindex="0"></ol>
+      </section>
+    </div>
+    <footer><span>Drone Coding Challenge · Saxion</span><span>Learn. Code. Fly. Repeat.</span></footer>
+  </main>
+</body>
+</html>

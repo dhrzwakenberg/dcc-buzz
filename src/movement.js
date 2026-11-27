@@ -13,6 +13,7 @@ function boundedCenter(value, min, max, half) {
 
 export class Movement {
   offset = origin;
+  #flying = false;
 
   constructor(surface, layer, animations, onPosition, onFrame) {
     this.surface = surface;
@@ -26,18 +27,21 @@ export class Movement {
     return pointOf(this.surface);
   }
 
-  limit(target, { boundary, scale }) {
+  limit(target, { boundary, hoverAmplitude, scale }) {
     const viewport = this.surface.ownerDocument.documentElement;
-    const bounds = boundary?.isConnected ? boundary.getBoundingClientRect() : viewport.getBoundingClientRect();
+    const bounds = boundary?.isConnected ? boundary.getBoundingClientRect() : null;
     const { width, height } = this.surface.getBoundingClientRect();
-    const left = boundary?.isConnected ? clamp(bounds.left, 0, viewport.clientWidth) : 0;
-    const top = boundary?.isConnected ? clamp(bounds.top, 0, viewport.clientHeight) : 0;
-    const right = boundary?.isConnected ? clamp(bounds.right, left, viewport.clientWidth) : viewport.clientWidth;
-    const bottom = boundary?.isConnected ? clamp(bounds.bottom, top, viewport.clientHeight) : viewport.clientHeight;
+    const left = clamp(bounds?.left ?? 0, 0, viewport.clientWidth);
+    const top = clamp(bounds?.top ?? 0, 0, viewport.clientHeight);
+    const right = clamp(bounds?.right ?? viewport.clientWidth, left, viewport.clientWidth);
+    const bottom = clamp(bounds?.bottom ?? viewport.clientHeight, top, viewport.clientHeight);
     const home = this.anchor();
+    // Reserve room for tilt, the largest gesture, and the configured hover offset.
+    const halfWidth = (width / 2 + 4) * scale;
+    const halfHeight = (height / 2 + width / 18 + Math.max(hoverAmplitude + 14, 22)) * scale;
     return {
-      x: boundedCenter(target.x, left, right, width * scale / 2) - home.x,
-      y: boundedCenter(target.y, top, bottom, height * scale / 2) - home.y,
+      x: boundedCenter(target.x, left, right, halfWidth) - home.x,
+      y: boundedCenter(target.y, top, bottom, halfHeight) - home.y,
     };
   }
 
@@ -63,16 +67,21 @@ export class Movement {
   }
 
   constrain(settings) {
-    if (this.offset.x === 0 && this.offset.y === 0) return;
+    if (!this.#flying && this.offset.x === 0 && this.offset.y === 0) return;
     this.cancel();
-    this.place(this.limit(this.position(), settings));
-    this.onFrame();
+    const offset = this.limit(this.position(), settings);
+    if (offset.x !== this.offset.x || offset.y !== this.offset.y) {
+      this.place(offset);
+      this.onFrame();
+      this.onPosition(this.position());
+    }
   }
 
   fly(target, settings, instant, options) {
     const point = pointOf(target);
     if (options.signal?.aborted) return Promise.resolve(false);
     this.cancel();
+    if (this.#flying || options.signal?.aborted) return Promise.resolve(false);
     const destination = this.limit(point, settings);
     const duration = instant ? 0 : milliseconds(options.duration, 560);
     let frame;
@@ -81,23 +90,26 @@ export class Movement {
       frame = requestAnimationFrame(track);
     };
     if (duration) frame = requestAnimationFrame(track);
+    this.#flying = true;
     return this.animations.play('fly-to', 'movement', [this.layer], [
       { transform: translate(this.offset) },
       { transform: translate(destination) },
     ], { duration, fill: 'both', easing: 'cubic-bezier(.22,.72,.24,1)' }, {
       signal: options.signal,
       onSettle: finished => {
+        this.#flying = false;
         cancelAnimationFrame(frame);
         if (finished) this.place(destination);
         else {
           const matrix = new DOMMatrixReadOnly(getComputedStyle(this.layer).transform);
           this.place({ x: matrix.m41, y: matrix.m42 });
         }
-        this.onFrame();
+        queueMicrotask(() => {
+          if (!this.surface.isConnected) return;
+          this.onFrame();
+          this.onPosition(this.position());
+        });
       },
-    }).then(finished => {
-      if (finished && this.surface.isConnected) this.onPosition(this.position());
-      return finished;
     });
   }
 }

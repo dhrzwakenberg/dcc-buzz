@@ -109,7 +109,7 @@ export class BuzzAssistant extends HTMLElement {
     if (previous.boundary !== this.#settings.boundary) this.#observeBounds();
     this.#applyConfig();
     this.#syncMotion();
-    if (this.isConnected && (previous.boundary !== this.#settings.boundary || previous.scale !== this.#settings.scale)) {
+    if (this.isConnected && ['boundary', 'scale', 'hoverAmplitude'].some(key => previous[key] !== this.#settings[key])) {
       this.#layout();
     }
     return this.settings;
@@ -138,7 +138,7 @@ export class BuzzAssistant extends HTMLElement {
     if (still) this.#speech.finishTyping();
     this.#scheduleBlink();
     // Hidden and quiet transitions cancel jobs with their own lifecycle reasons.
-    if (still && this.state !== 'hidden' && this.state !== 'quiet') this.#animations.finishAll();
+    if (this.#settings.reducedMotion || this.#media?.matches) this.#animations.finishAll();
   }
 
   #startPointer() {
@@ -192,7 +192,8 @@ export class BuzzAssistant extends HTMLElement {
     const previousMood = this.mood;
     this.#expressions.set(mood);
     if (['quiet', 'hidden', 'sleeping'].includes(state)) this.#expressions.look(null);
-    if (state === 'quiet' || state === 'hidden') this.#animations.cancelAll();
+    if (['quiet', 'hidden', 'sleeping'].includes(state)) this.#animations.cancelAll();
+    if (version !== this.#stateVersion) return this.state;
     if (state === 'hidden') this.#speech.dismiss('hidden');
     if (state === 'quiet') this.#speech.quiet();
     this.#syncMotion();
@@ -256,7 +257,7 @@ export class BuzzAssistant extends HTMLElement {
         (this.state === 'quiet' && options.proactive) || options.signal?.aborted) return false;
     const spoken = this.#speech.show(text, options, this.#still);
     if (spoken && this.#speech.active && !this.#still) {
-      void this.#animations.gesture('speak', this.#parts.action, false, options);
+      void this.#animations.gesture('speak', this.#parts.action, false, { signal: options.signal });
     }
     return spoken;
   }
