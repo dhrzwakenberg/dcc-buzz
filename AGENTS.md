@@ -1,0 +1,29 @@
+# AGENTS.md
+
+## Purpose and scope
+
+Buzz is the original, animated learning companion for Saxion's Drone Coding Challenge. Develop Buzz and Buzz Playground in this repository. Treat the [DCC course repository](https://github.com/dhrzwakenberg/drone-coding-challenge) as a read-only reference. The host chooses how and when Buzz helps learners and when to activate quiet mode.
+
+## Character
+
+- Preserve the canonical `0 0 360 245` SVG viewBox. The body is a rounded rectangle at (101, 58), 158 × 128, radius 39. The face is at (114, 77), 132 × 90, radius 27.
+- Place four rotors at (62, 49), (298, 49), (62, 179) and (298, 179). Outer guard radii are (39, 18), and inner radii are (28, 11). Use approximately 13-unit light-grey mechanical arms.
+- Neutral eyes are centered at (148, 113) and (212, 113) with radii (9, 14). Center the mouth near (180, 145) and the LED at (180, 176). Pivot tilt around (180, 120).
+- Use Saxion Green `#009C82`, Blue `#85CEE4` and Grey `#C6C5BF`. Reserve Yellow `#FFDD00` and Pink `#DB0651` for functional accents. Character colors are Digital Face `#232936`, Dark Green Outline `#007762` and Light Green Highlight `#A8E7D8`.
+- Keep the illustration flat with a transparent background and optional soft shadow. Preserve the silhouette and approved details. Obtain approval for a redesign. Keep the Saxion logo out of the mascot.
+
+## Implementation
+
+- Use vanilla ES modules, Web Components, Shadow DOM, SVG and browser APIs. Keep runtime files local, with zero third-party dependencies and no mandatory build.
+- Separate the public element, behavior, expressions, animation, movement, speech, rendering, configuration and events. Keep positioning, hover, tilt and local effects on independent transform layers.
+- Use English identifiers and kebab-case event, state and file names. Use Dutch for learner-facing copy by default.
+- Keep ambient motion subtle and support interruption, OS reduced motion, quiet mode, and teardown of listeners, timers and animations. Test multiple independent instances.
+- Use semantic controls, keyboard access, visible focus, sufficient contrast and readable status text. Render speech as plain text and avoid obstructing important controls. Keep the component usable on modest DCC laptops.
+- Buzz is a curious, patient teammate. Offer questions and small hints that invite learners to reason and experiment. Use wit sparingly and acknowledge uncertainty.
+- Keep code execution, editor writes, drone communications, flight control, safety decisions and AI services outside this component. Leave the physical drone-control stack and unrelated repositories alone.
+
+## Validation and delivery
+
+Run the browser suite and review the Playground in both themes and at narrow and wide sizes. Exercise animations, interruption, quiet and reduced-motion behavior, teardown, input safety, SVG export and local-only operation. Report the browser and OS tested and any gaps.
+
+Update the integration API and behavior and animation docs when contracts change. Commit in focused increments. Keep deployment manual and obtain authorization before publishing or changing visibility. Obtain ownership and distribution agreement before adding a license.
