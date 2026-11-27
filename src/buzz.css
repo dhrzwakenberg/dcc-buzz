@@ -7,8 +7,18 @@
 
 :host([data-buzz-state="hidden"]) { visibility: hidden; }
 [hidden] { display: none !important; }
-.placement, .size, .action, .character, .ambient, svg { display: block; width: 100%; }
+.placement, .size, .action, .scene-flight, .scene-orientation, .scene-mask, .character, .ambient, svg { display: block; width: 100%; }
 .size { transform: scale(var(--buzz-scale, 1)); }
+.scene-flight { position: relative; }
+.scene-divider {
+  position: absolute;
+  inset: 5% auto 13% 66%;
+  width: 5%;
+  border-left: 1.5px solid #85CEE4;
+  background: linear-gradient(90deg, #85CEE436, transparent);
+  opacity: 0;
+  pointer-events: none;
+}
 
 .character {
   background: none;
@@ -28,18 +38,23 @@
 svg { height: auto; overflow: visible; }
 [data-part="tilt"] {
   pointer-events: auto;
-  transform: rotate(var(--buzz-tilt, 0deg));
+  transform: rotate(calc(var(--buzz-tilt, 0deg) + var(--buzz-idle-tilt, 0deg)));
   transform-origin: 180px 120px;
   transition: transform 230ms ease;
 }
 
-.eye-pose, .gaze, .blink, .blades { transform-origin: 0 0; }
+.eye-pose, .gaze, .lids, .blink, .blades { transform-origin: 0 0; }
 .eye-pose, .gaze { transition: transform 170ms ease-out; }
+.lids { transition: transform 330ms ease-in-out; }
 .brow { transition: opacity 140ms ease; }
 [data-part="led"] { transition: fill 150ms ease; }
-
-:host([data-buzz-hover]) .ambient {
-  animation: hover var(--buzz-hover-period) ease-in-out infinite;
+[data-part="effects"] { pointer-events: none; }
+[data-effect="bug"]:not([hidden]) .bug-route { animation: bug-route var(--buzz-bug-duration, 3.2s) ease-in-out both; }
+@keyframes bug-route {
+  0% { transform: translate(257px, 153px); }
+  29% { transform: translate(271px, 86px); }
+  55% { transform: translate(175px, 36px); }
+  100% { transform: translate(92px, 91px); }
 }
 
 :host([data-buzz-rotors]) .blades {
@@ -47,7 +62,6 @@ svg { height: auto; overflow: visible; }
 }
 
 [data-index="1"] .blades, [data-index="2"] .blades { animation-direction: reverse !important; }
-@keyframes hover { 50% { transform: translateY(calc(-1 * var(--buzz-amplitude))); } }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 :host([data-buzz-still]) * {

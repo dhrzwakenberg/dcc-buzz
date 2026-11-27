@@ -51,6 +51,16 @@ export class Movement {
     return { x: home.x + x, y: home.y + y };
   }
 
+  relative(x, y, settings) {
+    const position = this.position();
+    const bounded = this.limit({ x: position.x + x, y: position.y + y }, settings);
+    // At an edge, reduce movement in that direction without shifting its resting position.
+    return {
+      x: clamp(bounded.x - this.offset.x, Math.min(0, x), Math.max(0, x)) / settings.scale,
+      y: clamp(bounded.y - this.offset.y, Math.min(0, y), Math.max(0, y)) / settings.scale,
+    };
+  }
+
   place(offset) {
     this.offset = offset;
     this.layer.style.transform = translate(offset);

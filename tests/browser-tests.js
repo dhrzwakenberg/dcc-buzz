@@ -1,4 +1,5 @@
-import { ANIMATIONS, BUZZ_EVENTS, EXPRESSIONS, STATES } from '../src/buzz.js';
+import { ANIMATIONS, BUZZ_EVENTS, DEFAULTS, EXPRESSIONS, SCENE_CATALOG, STATES } from '../src/buzz.js';
+import { Personality } from '../src/personality.js';
 
 const fixture = document.getElementById('fixture');
 const target = document.getElementById('target');
@@ -7,13 +8,14 @@ const summary = document.getElementById('summary');
 const cases = [];
 const tick = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 const pause = delay => new Promise(resolve => setTimeout(resolve, delay));
+const osReduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function assert(ok, message) {
   if (!ok) throw new Error(message);
 }
 
-function check(name, run) {
-  cases.push({ name, run });
+function check(name, run, timeout = 4000) {
+  cases.push({ name, run, timeout });
 }
 
 function part(buzz, selector) { return buzz.shadowRoot.querySelector(selector); }
@@ -22,13 +24,25 @@ async function create(options = {}) {
   const buzz = document.createElement('buzz-assistant');
   buzz.configure({ blink: false, boundary: fixture, ...options });
   fixture.append(buzz);
+  fixture.scrollIntoView({ block: 'center', behavior: 'instant' });
   const css = part(buzz, 'link');
   if (!css.sheet) await new Promise((resolve, reject) => {
     css.addEventListener('load', resolve, { once: true });
     css.addEventListener('error', reject, { once: true });
   });
   await tick();
+  await until(() => buzz.personalityStatus.blocked !== 'not-visible');
   return buzz;
+}
+
+async function until(predicate, timeout = 1250) {
+  const deadline = performance.now() + timeout;
+  while (performance.now() < deadline) {
+    const result = predicate();
+    if (result) return result;
+    await pause(12);
+  }
+  throw new Error('Expected condition did not occur');
 }
 
 check('Canonical viewport, four rotors and nine distinct expressions', async () => {
@@ -141,23 +155,23 @@ check('Instances keep independent settings, state, SVG definitions and input', a
 
 check('Quiet and reduced motion stop ambient motion and proactive speech', async () => {
   const buzz = await create({ followCursor: true });
-  const styles = () => getComputedStyle(part(buzz, '.ambient')).animationName;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    assert(styles() === 'none' && buzz.hasAttribute('data-buzz-still'), 'OS reduced motion did not take effect');
+  const hovering = () => part(buzz, '.ambient').getAnimations().length > 0;
+  if (osReduced) {
+    assert(!hovering() && buzz.hasAttribute('data-buzz-still'), 'OS reduced motion did not take effect');
   } else {
-    assert(styles() === 'hover', 'Normal motion should hover');
+    assert(hovering(), 'Normal motion should hover');
     window.dispatchEvent(new PointerEvent('pointermove', { clientX: 0, clientY: 0, pointerType: 'mouse' }));
     await tick();
     assert(part(buzz, '.gaze').style.transform !== 'translate(0px, 0px)', 'Cursor gaze did not update');
   }
   assert(buzz.speak('Een moment…', { duration: 0, proactive: true, typing: true }), 'Initial speech did not start');
   buzz.setState('quiet');
-  assert(styles() === 'none' && part(buzz, '.bubble').hidden, 'Quiet did not stop hover and proactive speech');
+  assert(!hovering() && part(buzz, '.bubble').hidden, 'Quiet did not stop hover and proactive speech');
   assert(!buzz.speak('Ongevraagd', { proactive: true }), 'Quiet mode accepted proactive speech');
   assert(buzz.speak('Op verzoek', { duration: 0, typing: true }) && part(buzz, '.message').textContent === 'Op verzoek', 'Explicit speech should render at once');
   buzz.setState('idle');
   buzz.configure({ reducedMotion: true });
-  assert(styles() === 'none' && getComputedStyle(part(buzz, '.blades')).animationName === 'none', 'Reduced motion did not stop rotor/hover');
+  assert(!hovering() && getComputedStyle(part(buzz, '.blades')).animationName === 'none', 'Reduced motion did not stop rotor/hover');
   assert(await buzz.playAnimation('blink', { duration: 60000 }), 'Reduced-motion blink should settle immediately');
 });
 
@@ -220,14 +234,229 @@ check('Static SVG parses and decodes without CSS or external assets', async () =
   }
 });
 
+check('All 14 scenes return to the same host pose, position and semantic state', async () => {
+  const buzz = await create({ autonomous: false, hoverSpeed: 0, tilt: 14, scale: 1.25 });
+  const keys = Object.keys(SCENE_CATALOG);
+  assert(keys.length === 14 && keys.filter(key => SCENE_CATALOG[key].rare).length === 6, 'Scene catalogue is incomplete');
+  if (osReduced) {
+    for (const name of keys) assert(!(await buzz.playScene(name)), 'OS reduced motion allowed ' + name);
+    return;
+  }
+  buzz.setMood('focused');
+  await buzz.flyTo({ x: 10000, y: -10000 }, { duration: 0 });
+  const home = buzz.position;
+  const finished = [];
+  buzz.addEventListener(BUZZ_EVENTS.sceneEnd, event => finished.push(event.detail));
+  for (const name of keys) {
+    const scene = buzz.playScene(name, { speed: 8 });
+    assert(buzz.personalityStatus.scene === name && buzz.personalityStatus.status === 'running', 'Missing current scene ' + name);
+    await pause(110);
+    const box = part(buzz, '[data-part="tilt"]').getBoundingClientRect();
+    const field = fixture.getBoundingClientRect();
+    assert(box.left >= field.left - 1 && box.right <= field.right + 1 && box.top >= field.top - 1 &&
+      box.bottom <= field.bottom + 1, 'Scene exceeded its boundary: ' + name);
+    assert(await scene, 'Scene did not finish: ' + name);
+    assert(buzz.state === 'idle' && buzz.mood === 'focused' && buzz.personalityStatus.scene === null, 'Scene overwrote base state');
+    assert(buzz.position.x === home.x && buzz.position.y === home.y, 'Scene displaced the resting position');
+    assert(!part(buzz, '[data-effect]:not([hidden])') && part(buzz, '.scene-flight').getAnimations().length === 0 &&
+      part(buzz, '.scene-mask').getAnimations().length === 0, 'Scene left an effect or transform running');
+  }
+  assert(finished.length === 14 && finished.every(event => event.status === 'finished'), 'Not all scenes emitted a single ending');
+}, 7500);
+
+check('Organic motion moves off center and can blink twice without leaking timers', async () => {
+  const random = Math.random;
+  try {
+    Math.random = () => 0;
+    const buzz = await create({ autonomous: false, blink: true });
+    const ambient = part(buzz, '.ambient');
+    let blinks = 0;
+    buzz.addEventListener(BUZZ_EVENTS.animationStart, event => { if (event.detail.name === 'blink') blinks++; });
+    if (osReduced) {
+      assert(!ambient.getAnimations().length, 'Motion preference permitted a drift segment');
+      return;
+    }
+    const early = ambient.getBoundingClientRect();
+    await pause(240);
+    const later = ambient.getBoundingClientRect();
+    assert(early.y !== later.y && early.x !== later.x, 'Idle did not drift on both axes');
+    await until(() => blinks === 2, 3400);
+    buzz.remove();
+    await pause(2800);
+    assert(blinks === 2 && !ambient.getAnimations().length, 'Ambient blink or drift survived teardown');
+  } finally {
+    Math.random = random;
+  }
+}, 7500);
+
+check('The component starts a scheduled scene and clears it on reset', async () => {
+  const buzz = await create({ sceneInterval: { min: 1000, max: 1000 }, easterEggs: false });
+  if (osReduced) {
+    assert(!buzz.personalityStatus.nextAt, 'Reduced motion scheduled a scene');
+    return;
+  }
+  let source;
+  buzz.addEventListener(BUZZ_EVENTS.sceneStart, event => { source = event.detail.source; }, { once: true });
+  await until(() => buzz.personalityStatus.scene, 1900);
+  assert(source === 'autonomous', 'Scheduler did not trigger a real scene');
+  buzz.resetScenes();
+  assert(!buzz.personalityStatus.scene && buzz.personalityStatus.nextAt > Date.now(), 'Reset did not renew the schedule');
+});
+
+check('User input, speech, host pauses, quiet mode and reduced motion take priority', async () => {
+  const buzz = await create();
+  if (osReduced) {
+    assert(buzz.personalityStatus.blocked === 'reduced-motion' && buzz.personalityStatus.nextAt === null, 'OS motion preference allowed scheduling');
+    return;
+  }
+  const endings = [];
+  buzz.addEventListener(BUZZ_EVENTS.sceneEnd, event => endings.push(event.detail.reason));
+  const click = buzz.playScene('eureka');
+  part(buzz, '.character').click();
+  assert(!(await click) && !buzz.personalityStatus.scene, 'Mascot interaction failed to interrupt the scene');
+  const speak = buzz.playScene('digital-bug');
+  buzz.speak('Een belangrijk bericht!', { duration: 0, typing: true });
+  assert(!(await speak) && buzz.personalityStatus.nextAt === null && !(await buzz.playScene('curious')), 'Speech and scene overlapped');
+  buzz.dismissSpeech();
+  buzz.cancelAnimations();
+  const host = buzz.playScene('flight-practice');
+  buzz.pauseAutonomy();
+  assert(!(await host) && buzz.personalityStatus.blocked === 'host-paused', 'Host pause failed');
+  buzz.pauseAutonomy(false);
+  const quiet = buzz.playScene('sleepy');
+  buzz.setState('quiet');
+  assert(!(await quiet) && buzz.personalityStatus.nextAt === null && !(await buzz.playRandomScene()), 'Quiet accepted a scene');
+  buzz.setState('idle');
+  const reduced = buzz.playScene('oops');
+  buzz.configure({ reducedMotion: true });
+  assert(!(await reduced) && buzz.personalityStatus.nextAt === null, 'Reduced motion did not cancel the scene');
+  assert(endings.join(',') === 'interaction,speaking,host-paused,quiet,reduced-motion', 'Wrong interruption events: ' + endings.join(','));
+});
+
+check('Scene replacement, AbortSignal, page hiding and removal clean up resources', async () => {
+  const buzz = await create();
+  if (osReduced) return;
+  const endings = [];
+  buzz.addEventListener(BUZZ_EVENTS.sceneEnd, event => endings.push(event.detail.reason));
+  const first = buzz.playScene('digital-bug');
+  assert(part(buzz, '[data-effect="bug"]:not([hidden])'), 'Bug effect was not shown');
+  const abort = new AbortController();
+  const second = buzz.playScene('full-flip', { signal: abort.signal });
+  abort.abort();
+  assert(!(await first) && !(await second) && !part(buzz, '[data-effect]:not([hidden])'), 'Replacement or abort leaked effects');
+  const hidden = buzz.playScene('flight-practice');
+  try {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    assert(!(await hidden) && !buzz.personalityStatus.nextAt && !part(buzz, '.blades').getAnimations().length, 'Background page still runs animations');
+  } finally {
+    delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+  }
+  const remove = buzz.playScene('low-battery');
+  buzz.remove();
+  assert(!(await remove) && !buzz.personalityStatus.nextAt && !part(buzz, '[data-effect]:not([hidden])'), 'Removed instance retained scene resources');
+  assert(endings.join(',') === 'replaced,aborted,not-visible,disconnected', 'Wrong cleanup events: ' + endings.join(','));
+});
+
+check('A running scene preserves active cursor tracking and stays isolated per instance', async () => {
+  const first = await create({ followCursor: true });
+  const second = await create({ autonomous: false });
+  if (osReduced) return;
+  const play = first.playScene('curious', { speed: 2 });
+  window.dispatchEvent(new PointerEvent('pointermove', { clientX: 40, clientY: 40, pointerType: 'mouse' }));
+  await tick();
+  const style = part(first, '.gaze').style.transform;
+  assert(style.startsWith('translate(') && style !== 'translate(0px, 0px)', 'Cursor has no gaze pose');
+  await pause(490);
+  assert(part(first, '.gaze').style.transform === style, 'A scene overrode the active cursor');
+  assert(!second.personalityStatus.scene && !part(second, '.scene-flight').getAnimations().length, 'Scene leaked to another component');
+  first.interruptScene();
+  assert(!(await play), 'Scene should resolve false when interrupted');
+});
+
+check('Scheduler uses interval, weight, cooldown, non-repetition and rare-return rules', async () => {
+  const starts = [];
+  const engine = new Personality({ play: async () => true }, (event, detail) => {
+    if (event === 'start') starts.push(detail.name);
+  });
+  const lastRandom = Math.random;
+  try {
+    Math.random = () => 0;
+    engine.update(DEFAULTS, null);
+    assert(engine.nextAt - Date.now() >= 19900 && engine.nextAt - Date.now() <= 60000, 'Balanced interval is not 20–60 seconds');
+    const sceneWeights = Object.fromEntries(Object.keys(SCENE_CATALOG).map(name => [name, 0]));
+    Object.assign(sceneWeights, { curious: 5, eureka: 3, 'welcome-back': 1 });
+    const settings = { ...DEFAULTS, sceneInterval: { min: 1000, max: 1000 }, sceneWeights,
+      sceneCooldowns: { curious: 60000, eureka: 60000 }, easterEggs: false };
+    engine.update(settings, null, true);
+    await until(() => starts.length === 2, 2800);
+    assert(starts.join(',') === 'curious,eureka' && engine.nextAt - Date.now() > 56000, 'Cooldown or non-repetition failed');
+    engine.update({ ...settings, easterEggs: true, sceneCooldowns: { curious: 0, eureka: 0 } }, null, true);
+    await until(() => starts.length === 3, 1600);
+    assert(starts.at(-1) === 'curious', 'Return scene ran before a return');
+    engine.returned();
+    await until(() => starts.length === 5, 2800);
+    assert(starts[3] === 'welcome-back' && starts[4] === 'curious', 'Return eligibility or rare cooldown failed');
+  } finally {
+    Math.random = lastRandom;
+    engine.reset();
+  }
+}, 8000);
+
+check('Typing and mouth cues pause at punctuation and restore the expression', async () => {
+  const buzz = await create({ autonomous: false });
+  const text = 'Oooh! Alles klaar?';
+  const mouth = part(buzz, '[data-part="mouth"]');
+  const message = part(buzz, '.message');
+  const resting = mouth.getAttribute('d');
+  buzz.speak(text, { duration: 0, typing: true });
+  if (osReduced) {
+    assert(message.textContent === text && mouth.getAttribute('d') === resting, 'Reduced motion animated speech');
+  } else {
+    assert(message.textContent === '', 'Typing did not start empty');
+    await until(() => mouth.getAttribute('d') !== resting);
+    await until(() => message.textContent === 'Oooh!');
+    await pause(80);
+    assert(message.textContent === 'Oooh!', 'Sentence punctuation did not pause the reveal');
+    await until(() => message.textContent === text);
+    await until(() => mouth.getAttribute('d') === resting);
+  }
+  buzz.dismissSpeech();
+  assert(mouth.getAttribute('d') === resting, 'Speech left a mouth cue active');
+});
+
+check('Optional audio stays off by default and receives an abort on quiet mode', async () => {
+  const seen = [];
+  const adapter = {
+    play(params) {
+      seen.push(params);
+      params.onMouth('round');
+      return new Promise(resolve => params.signal.addEventListener('abort', resolve, { once: true }));
+    },
+  };
+  const buzz = await create({ audioAdapter: adapter });
+  buzz.speak('Stil', { duration: 0 });
+  await tick();
+  assert(seen.length === 0, 'Default speech invoked audio');
+  buzz.configure({ audioEnabled: true });
+  buzz.speak('Hoi', { duration: 0 });
+  await until(() => seen.length === 1);
+  assert(seen[0].text === 'Hoi' && seen[0].lang === 'en' && !seen[0].signal.aborted, 'Wrong audio adapter contract');
+  buzz.setState('quiet');
+  assert(seen[0].signal.aborted && buzz.speak('Nog stil', { duration: 0 }), 'Quiet did not mute the optional audio');
+  await tick();
+  assert(seen.length === 1, 'Quiet unexpectedly invoked audio');
+});
+
 let failures = 0;
-for (const { name, run } of cases) {
+for (const { name, run, timeout: limit } of cases) {
   const entry = document.createElement('li');
   let timeout;
   try {
     await Promise.race([
       run(),
-      new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('Timed out')), 4000); }),
+      new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('Timed out')), limit); }),
     ]);
     entry.textContent = 'PASS — ' + name;
   } catch (error) {

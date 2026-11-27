@@ -1,6 +1,25 @@
 import { clamp, milliseconds } from './config.js';
+import { MOUTH_SHAPES } from './expressions.js';
 
 const margin = 12;
+const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter() : null;
+
+function speechTimeline(text) {
+  const graphemes = segmenter ? [...segmenter.segment(text)].map(item => item.segment) : Array.from(text);
+  let elapsed = 0;
+  const points = graphemes.map((letter, index) => {
+    const sentence = /[.!?…\n]/u.test(letter);
+    const pause = sentence || /[,:;–—]/u.test(letter);
+    const mouth = pause || /\s/u.test(letter) ? null
+      : /[ouoeóú]/iu.test(letter) ? 'round'
+        : /[aeáé]/iu.test(letter) ? 'wide' : 'narrow';
+    const point = { elapsed, sentence: pause && index < graphemes.length - 1, mouth };
+    elapsed += sentence ? 7 : pause ? 4 : mouth ? 1 : .85;
+    if (index === graphemes.length - 1) point.mouth = null;
+    return point;
+  });
+  return { points, elapsed, graphemes };
+}
 
 function overlap(a, b) {
   return Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
@@ -12,10 +31,12 @@ export class Speech {
   #expiry;
   #typingFrame;
 
-  constructor(parts, onStart, onEnd) {
+  constructor(parts, onStart, onEnd, onPose, onAudioPose) {
     this.parts = parts;
     this.onStart = onStart;
     this.onEnd = onEnd;
+    this.onPose = onPose;
+    this.onAudioPose = onAudioPose;
     this.popover = typeof parts.bubble.showPopover === 'function';
     if (this.popover) parts.bubble.setAttribute('popover', 'manual');
   }
@@ -24,13 +45,14 @@ export class Speech {
     return this.#message !== null;
   }
 
-  show(text, { duration, typing, proactive, avoid, signal }, still) {
+  show(text, { duration, typing, proactive, avoid, signal }, still, audio) {
     if (signal?.aborted) return false;
     this.dismiss('replaced');
     const lifetime = milliseconds(duration, 7500);
     const abort = () => this.dismiss('cancelled');
     const avoidElements = [avoid].flat().filter(element => element?.nodeType === 1);
-    this.#message = { text, proactive, avoidElements, signal, abort };
+    const session = { text, proactive, avoidElements, signal, abort, still };
+    this.#message = session;
     const { bubble, message, announcement } = this.parts;
     signal?.addEventListener('abort', abort, { once: true });
     bubble.hidden = false;
@@ -43,32 +65,78 @@ export class Speech {
     if (typing && !still) {
       bubble.style.minWidth = bubble.getBoundingClientRect().width + 'px';
       message.style.minHeight = message.getBoundingClientRect().height + 'px';
-      this.#type(text, lifetime);
     }
+    if (!still) this.#perform(text, lifetime, Boolean(typing));
     this.place();
     if (lifetime) this.#expiry = setTimeout(() => this.dismiss('timeout'), lifetime);
     this.onStart({ proactive: Boolean(proactive) });
+    if (this.#message === session && audio) this.#startAudio(session, audio);
     return true;
   }
 
-  #type(text, lifetime) {
-    const segments = typeof Intl.Segmenter === 'function'
-      ? [...new Intl.Segmenter().segment(text)].map(part => part.segment)
-      : Array.from(text);
-    const duration = Math.min(segments.length * 22, lifetime ? lifetime * .45 : 1600, 1600);
+  #perform(text, lifetime, typing) {
+    const { points, elapsed, graphemes } = speechTimeline(text);
+    const max = typing ? 2750 : 1250;
+    const duration = Math.min(elapsed * 28, lifetime ? lifetime * .74 : max, max);
     const start = performance.now();
-    this.parts.message.textContent = '';
+    let index = 0;
+    let revealed = '';
+    if (typing) this.parts.message.textContent = '';
     const show = now => {
-      const length = Math.min(segments.length, Math.floor((now - start) / duration * segments.length));
-      this.parts.message.textContent = segments.slice(0, length).join('');
-      if (length < segments.length) this.#typingFrame = requestAnimationFrame(show);
+      const progress = (now - start) / duration * elapsed;
+      const previous = index;
+      while (index < points.length && progress >= points[index].elapsed) {
+        if (typing) revealed += graphemes[index];
+        index++;
+      }
+      if (index !== previous) {
+        if (typing) this.parts.message.textContent = revealed;
+        const pose = points[index - 1];
+        this.onPose({ mouth: pose.mouth, ...(pose.sentence ? { mood: 'thinking' } : {}) });
+      }
+      if (progress < elapsed) this.#typingFrame = requestAnimationFrame(show);
+      else this.onPose(null);
     };
     this.#typingFrame = requestAnimationFrame(show);
+  }
+
+  #startAudio(session, { adapter, lang }) {
+    const controller = new AbortController();
+    session.audio = controller;
+    const onMouth = shape => {
+      if (!controller.signal.aborted && !session.still && this.#message === session) {
+        this.onAudioPose(Object.hasOwn(MOUTH_SHAPES, shape) ? { mouth: shape } : null);
+      }
+    };
+    void Promise.resolve().then(() => {
+      if (controller.signal.aborted) return;
+      return adapter.play({ text: session.text, lang, signal: controller.signal, onMouth });
+    }).catch(() => {
+      // Speech remains readable if the optional adapter fails.
+    }).finally(() => {
+      if (this.#message === session && session.audio === controller) {
+        session.audio = null;
+        controller.abort();
+        this.onAudioPose(null);
+      }
+    });
+  }
+
+  stopAudio() {
+    const controller = this.#message?.audio;
+    if (controller) {
+      this.#message.audio = null;
+      controller.abort();
+    }
+    this.onAudioPose(null);
   }
 
   finishTyping() {
     cancelAnimationFrame(this.#typingFrame);
     if (!this.active) return;
+    this.#message.still = true;
+    this.onPose(null);
+    this.onAudioPose(null);
     this.parts.message.textContent = this.#message.text;
     this.parts.message.style.minHeight = '';
     this.parts.bubble.style.minWidth = '';
@@ -76,6 +144,7 @@ export class Speech {
   }
 
   quiet() {
+    this.stopAudio();
     if (this.#message?.proactive) this.dismiss('quiet');
     else this.finishTyping();
   }
@@ -85,9 +154,11 @@ export class Speech {
     const { signal, abort } = this.#message;
     const { bubble, button, dismiss, message, announcement } = this.parts;
     const restoreFocus = reason === 'dismissed' && dismiss.matches(':focus');
+    this.stopAudio();
     this.#message = null;
     clearTimeout(this.#expiry);
     cancelAnimationFrame(this.#typingFrame);
+    this.onPose(null);
     signal?.removeEventListener('abort', abort);
     if (this.popover && bubble.matches(':popover-open')) bubble.hidePopover();
     bubble.hidden = true;

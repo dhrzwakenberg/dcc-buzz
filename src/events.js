@@ -6,6 +6,9 @@ export const BUZZ_EVENTS = Object.freeze({
   position: 'buzz-positionchange',
   speechStart: 'buzz-speechstart',
   speechEnd: 'buzz-speechend',
+  sceneStart: 'buzz-scenestart',
+  sceneEnd: 'buzz-sceneend',
+  sceneSchedule: 'buzz-sceneschedule',
   interact: 'buzz-interact',
 });
 

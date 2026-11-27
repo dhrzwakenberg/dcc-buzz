@@ -25,6 +25,10 @@ export const ANIMATIONS = Object.freeze([
 export class Animations {
   #jobs = new Map();
 
+  get busy() {
+    return [...this.#jobs.keys()].some(channel => channel !== 'blink');
+  }
+
   constructor(onStart, onEnd) {
     this.onStart = onStart;
     this.onEnd = onEnd;
