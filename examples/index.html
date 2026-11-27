@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Buzz · Voorbeeldintegratie</title>
+  <link rel="icon" href="data:,">
+  <style>
+    body { font: 1rem/1.5 system-ui, sans-serif; color: #172a22; margin: 24px auto; width: min(660px, calc(100% - 32px)); }
+    .field { display: grid; place-items: center; min-height: 250px; background: #e7f2eb; border: 1px solid #a7c3b4; }
+    buzz-assistant { width: min(90%, 280px); }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 16px; }
+    button { font: inherit; padding: 5px 10px; }
+    :focus-visible { outline: 2px solid #007762; outline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <h1>Buzz in een les</h1>
+  <p>Vraag om een hint of simuleer een lesactiviteit die om stilte vraagt.</p>
+  <div class="field"><buzz-assistant></buzz-assistant></div>
+  <div class="controls">
+    <button id="hint" type="button">Vraag om een hint</button>
+    <button id="quiet" type="button" aria-pressed="false">Stille modus</button>
+  </div>
+  <p>Gedragstoestand <output>In rust</output></p>
+  <script type="module" src="./lesson.js"></script>
+</body>
+</html>

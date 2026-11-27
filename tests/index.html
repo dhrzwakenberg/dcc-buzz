@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Buzz browser tests</title>
+  <link rel="icon" href="data:,">
+  <script type="module" src="./browser-tests.js"></script>
+  <style>
+    body { font: 1rem/1.5 system-ui, sans-serif; margin: 20px; }
+    #fixture { position: relative; width: min(660px, 100%); height: 330px; background: #e7f2eb; display: grid; place-items: center; overflow: hidden; }
+    buzz-assistant { width: 184px; }
+    #fixture > button { position: absolute; top: 24px; right: 24px; }
+    [data-result="failed"] { color: #a00028; }
+  </style>
+</head>
+<body>
+  <h1>Buzz browser tests</h1>
+  <p id="summary" role="status">Running…</p>
+  <ol id="results"></ol>
+  <div id="fixture"><button id="target" type="button">Example control</button></div>
+</body>
+</html>
