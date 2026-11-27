@@ -20,3 +20,5 @@ The host sets semantic behavior. Each state supplies a default face on entry. `s
 - Sleeping and hiding also cancel ongoing gestures and movement. Hiding dismisses any bubble. `reset()` returns the component to idle and resets configuration, expression, gaze and position.
 
 For activity coordination, the host can save its current resting state, call `setState('quiet')`, then explicitly restore the desired state when the activity ends.
+
+Autonomous scenes run on a separate scheduler while Buzz is idle. Scene poses, including the nap and low-battery scenes, leave the host state as `idle` throughout. A host state change, explicit command or speech takes priority. Use `pauseAutonomy()` when a host event needs a pause while preserving the current state.

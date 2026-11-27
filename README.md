@@ -4,15 +4,23 @@
 
 ## Run Buzz Playground
 
-From the repository root, serve the files with a local HTTP server. For example, with Python 3:
+From the repository root, serve the files with a local HTTP server. On Windows PowerShell:
+
+```powershell
+python -m http.server 8000 --bind 127.0.0.1
+```
+
+On Linux:
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-On Windows, use `python` in place of `python3`. Open [Buzz Playground](http://127.0.0.1:8000/playground/) in a modern browser. Keep the local server running for the module and stylesheet requests. The Playground has no installation or build step and works without internet access.
+Open [Buzz Playground](http://127.0.0.1:8000/playground/) in a modern browser. Keep the local server running for the module and stylesheet requests. The Playground has no installation or build step and works without internet access.
 
 Choose a face or state under **Karakter**, try gestures and tune motion under **Beweging**, or send a custom message under **Spraak**. Click the preview or focus it and press the arrow keys to move Buzz. The DCC Studio buttons simulate application events. **Exporteer SVG** downloads the current static face and tilt.
+
+Open **Personality Lab** to play any of the 14 scenes, select a personality or adjust timing, weights and cooldowns. Use **Demomodus** for 3–7 second intervals at the default activity level. Normal Balanced timing is 20–60 seconds before cooldowns.
 
 ## Embed Buzz
 
@@ -30,7 +38,7 @@ Serve `src/` beside your page, preserving its file structure. Import the module 
 </script>
 ```
 
-See the [integration example](examples/index.html) and the [public API](docs/api.md). Studio can activate `buzz.setState('quiet')` while a lesson activity requires the learner's attention. Buzz is independently usable with host-authored hints.
+See the [integration example](examples/index.html) and the [public API](docs/api.md). Studio can call `buzz.pauseAutonomy()` during a lesson event, then `buzz.pauseAutonomy(false)`. It can use `buzz.setState('quiet')` to suppress motion, proactive speech and audio. Buzz is independently usable with host-authored hints.
 
 ## Development
 
@@ -42,7 +50,7 @@ See the [integration example](examples/index.html) and the [public API](docs/api
 - [Development instructions](AGENTS.md)
 - [Changelog](CHANGELOG.md)
 
-Open the [browser suite](http://127.0.0.1:8000/tests/) with the local server running. The summary and individual results appear on the test page. Repeat with the browser's OS-motion emulation set to reduce. Review the Playground in both themes and at a narrow width, and use the Network panel to confirm same-origin requests. Keep the server running when testing with internet access disabled.
+Open the [browser suite](http://127.0.0.1:8000/tests/) with the local server running. It exercises the scene catalogue, scheduler, interruptions, visibility, motion settings, speech and the optional adapter contract alongside the V1 checks. Repeat with the browser’s OS-motion emulation set to reduce. Review the Playground in both themes and at a narrow width, and use the Network panel to confirm same-origin requests. Keep the server running when testing with internet access disabled.
 
 ### GitHub Pages
 

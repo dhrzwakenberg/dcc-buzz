@@ -18,6 +18,9 @@ Buzz is the original, animated learning companion for Saxion's Drone Coding Chal
 - Separate the public element, behavior, expressions, animation, movement, speech, rendering, configuration and events. Keep positioning, hover, tilt and local effects on independent transform layers.
 - Use English identifiers and kebab-case event, state and file names. Use Dutch for learner-facing copy by default.
 - Keep ambient motion subtle and support interruption, OS reduced motion, quiet mode, and teardown of listeners, timers and animations. Test multiple independent instances.
+- Build autonomous scenes from the local scene catalogue. Keep temporary poses, drift, scene flight and effects separate from application state, manual position and the canonical SVG.
+- Give user and host actions priority over scenes. Stop scene timers during speech, host pauses and background activity. Keep easter eggs infrequent, optional and visual by default.
+- Keep demo timing confined to the Playground. Audio starts disabled and requires an explicit adapter. Cancel adapter playback when speech ends or when Buzz enters quiet mode.
 - Use semantic controls, keyboard access, visible focus, sufficient contrast and readable status text. Render speech as plain text and avoid obstructing important controls. Keep the component usable on modest DCC laptops.
 - Buzz is a curious, patient teammate. Offer questions and small hints that invite learners to reason and experiment. Use wit sparingly and acknowledge uncertainty.
 - Keep code execution, editor writes, drone communications, flight control, safety decisions and AI services outside this component. Leave the physical drone-control stack and unrelated repositories alone.
