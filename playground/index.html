@@ -89,6 +89,7 @@
           <button type="button" id="tab-motion" role="tab" aria-controls="panel-motion" aria-selected="false" tabindex="-1">Beweging</button>
           <button type="button" id="tab-speech" role="tab" aria-controls="panel-speech" aria-selected="false" tabindex="-1">Spraak</button>
           <button type="button" id="tab-personality" role="tab" aria-controls="panel-personality" aria-selected="false" tabindex="-1">Personality Lab</button>
+          <button type="button" id="tab-studio" role="tab" aria-controls="panel-studio" aria-selected="false" tabindex="-1">Studio Labs</button>
         </div>
         <div class="control-body">
           <div id="panel-character" role="tabpanel" aria-labelledby="tab-character">
@@ -103,6 +104,7 @@
             <div class="toggle-list">
               <label class="toggle-row"><span>Volg de cursor</span><input id="follow-cursor" type="checkbox" role="switch"></label>
               <label class="toggle-row"><span>Minder beweging</span><input id="reduced-motion" type="checkbox" role="switch"></label>
+              <label class="toggle-row"><span>Speelse reacties en slepen</span><input id="buzz-reactions" type="checkbox" role="switch"></label>
             </div>
           </div>
           <div id="panel-motion" role="tabpanel" aria-labelledby="tab-motion" hidden>
@@ -198,6 +200,102 @@
             </details>
             <button type="button" class="text-button lab-reset" id="lab-reset">Herstel Personality Lab</button>
           </div>
+          <div id="panel-studio" class="studio" role="tabpanel" aria-labelledby="tab-studio" hidden>
+            <div class="studio-switch" role="group" aria-label="Studio Labs">
+              <button type="button" data-lab="expression" aria-pressed="true">Expressie</button>
+              <button type="button" data-lab="motion" aria-pressed="false">Beweging</button>
+              <button type="button" data-lab="effects" aria-pressed="false">Effecten</button>
+              <button type="button" data-lab="scene" aria-pressed="false">Scènes</button>
+            </div>
+
+            <section class="studio-pane" id="studio-expression" aria-labelledby="expression-title">
+              <h3 id="expression-title">Expression Lab</h3>
+              <div class="studio-eyes"><div id="studio-left"></div><div id="studio-right"></div></div>
+              <div class="studio-columns">
+                <label>Mond<select id="studio-mouth"><option value="">Volg expressie</option></select></label>
+                <label>Accent<select id="studio-accent"><option value="">Geen</option><option value="blush">Blos</option><option value="tears">Tranen</option></select></label>
+              </div>
+              <fieldset>
+                <legend>Voorbeelden</legend>
+                <div class="studio-actions" id="studio-presets"></div>
+              </fieldset>
+              <div class="studio-actions">
+                <button type="button" class="button primary" id="studio-transition">Wissel expressie</button>
+                <button type="button" class="button secondary" id="studio-face-reset">Herstel gezicht</button>
+              </div>
+            </section>
+
+            <section class="studio-pane" id="studio-motion" aria-labelledby="motion-title" hidden>
+              <h3 id="motion-title">Motion Lab</h3>
+              <div class="studio-sliders">
+                <label>X <output></output><input id="studio-x" type="range" min="-240" max="240" step="1"></label>
+                <label>Y <output></output><input id="studio-y" type="range" min="-160" max="160" step="1"></label>
+                <label>Diepte Z <output></output><input id="studio-z" type="range" min="-1" max="1" step=".05"></label>
+                <label>Pitch <output></output><input id="studio-pitch" type="range" min="-24" max="24" step="1"></label>
+                <label>Roll <output></output><input id="studio-roll" type="range" min="-24" max="24" step="1"></label>
+                <label>Kanteling <output></output><input id="studio-tilt" type="range" min="-14" max="14" step="1"></label>
+                <label>Schaal <output></output><input id="studio-scale" type="range" min=".4" max="1.25" step=".05"></label>
+              </div>
+              <div class="studio-actions">
+                <button type="button" class="button primary" id="studio-depth-preview">Nader en wijk terug</button>
+                <button type="button" class="button secondary" id="studio-motion-reset">Herstel beweging</button>
+              </div>
+            </section>
+
+            <section class="studio-pane" id="studio-effects" aria-labelledby="effects-title" hidden>
+              <h3 id="effects-title">Effects Lab</h3>
+              <label>Effect<select id="studio-effect"></select></label>
+              <div class="studio-columns">
+                <label>Duur (s)<input id="studio-effect-duration" type="number" min=".1" max="4.5" step=".1" value="1.4"></label>
+                <label>Deeltjes<input id="studio-effect-count" type="number" min="1" max="30" value="12"></label>
+                <label>Intensiteit<select id="studio-effect-intensity"><option value=".55">Subtiel</option><option value="1" selected>Normaal</option><option value="1.5">Sterk</option></select></label>
+                <label>Positie<select id="studio-effect-attach"><option value="buzz">Bij Buzz</option><option value="stage">Op het vliegveld</option></select></label>
+              </div>
+              <label class="studio-color"><input id="studio-effect-custom-color" type="checkbox"> Eigen kleur <input id="studio-effect-color" type="color" value="#85cee4" aria-label="Effectkleur" disabled></label>
+              <div class="studio-actions">
+                <button type="button" class="button primary" id="studio-effect-play">Toon effect</button>
+                <button type="button" class="button secondary" id="studio-effect-clear">Stop effecten</button>
+              </div>
+              <p id="studio-effect-status" class="studio-note" role="status"></p>
+            </section>
+
+            <section class="studio-pane" id="studio-scene" aria-labelledby="scene-title" hidden>
+              <h3 id="scene-title">Scene Lab</h3>
+              <div class="studio-scene-status">
+                <span id="studio-scene-status" role="status">In rust</span>
+                <progress id="studio-scene-progress" max="1" value="0" aria-label="Voortgang scène"></progress>
+              </div>
+              <label>Scène<select id="studio-scene-pick"></select></label>
+              <div class="studio-sliders"><label>Afspeelsnelheid <output></output><input id="studio-speed" type="range" min=".5" max="3" step=".1" value="1"></label></div>
+              <div class="studio-actions">
+                <button type="button" class="button primary" id="studio-scene-play">Speel scène</button>
+                <button type="button" class="button secondary" id="studio-scene-random">Willekeurig</button>
+                <button type="button" class="button secondary" id="studio-scene-stop">Onderbreek</button>
+              </div>
+              <details class="lab-detail">
+                <summary>Scènereeks</summary>
+                <ol id="studio-sequence" class="studio-sequence" aria-label="Scènereeks"></ol>
+                <div class="studio-actions">
+                  <button type="button" class="button secondary" id="studio-sequence-add">Voeg scène toe</button>
+                  <button type="button" class="button secondary" id="studio-sequence-play" disabled>Speel reeks</button>
+                  <button type="button" class="text-button" id="studio-sequence-clear" disabled>Wis reeks</button>
+                </div>
+              </details>
+              <details class="lab-detail">
+                <summary>Scènedefinitie in JSON</summary>
+                <label>Open een JSON-bestand<input id="studio-json-file" type="file" accept=".json,application/json"></label>
+                <label for="studio-json">Importeer of bewerk een definitie</label>
+                <textarea id="studio-json" rows="7" spellcheck="false" maxlength="64000"></textarea>
+                <div class="studio-actions">
+                  <button type="button" class="button secondary" id="studio-json-export">Laad JSON van scène</button>
+                  <button type="button" class="button secondary" id="studio-json-import">Speel JSON</button>
+                  <button type="button" class="text-button" id="studio-json-download">Download JSON</button>
+                </div>
+                <p id="studio-json-status" class="studio-note" role="status"></p>
+              </details>
+              <button type="button" class="text-button studio-reset" id="studio-scene-reset">Herstel Scene Lab</button>
+            </section>
+          </div>
         </div>
       </section>
     </div>
@@ -234,5 +332,18 @@
     </div>
     <footer><span>Drone Coding Challenge · Saxion</span><span>Learn. Code. Fly. Repeat.</span></footer>
   </main>
+  <template id="studio-eye-template">
+    <fieldset class="studio-eye">
+      <legend></legend>
+      <label>Vorm<select name="shape"></select></label>
+      <div class="studio-columns">
+        <label>X<input name="x" type="number" min="-12" max="12" step="1" value="0"></label>
+        <label>Y<input name="y" type="number" min="-9" max="9" step="1" value="0"></label>
+        <label>Grootte<input name="scale" type="number" min=".45" max="1.6" step=".05" value="1"></label>
+        <label>Ooglid<input name="lid" type="number" min=".08" max="1" step=".02" value="1"></label>
+      </div>
+      <label>Wenkbrauw<select name="brow"><option value="">Volg expressie</option></select></label>
+    </fieldset>
+  </template>
 </body>
 </html>

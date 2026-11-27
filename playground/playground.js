@@ -1,5 +1,6 @@
 import { ANIMATIONS, BUZZ_EVENTS, EXPRESSIONS, STATES } from '../src/buzz.js';
 import { installPersonalityLab } from './personality-lab.js';
+import { installStudioLabs } from './studio-labs.js';
 
 const byId = id => document.getElementById(id);
 const buzz = byId('buzz');
@@ -9,6 +10,7 @@ const state = byId('state');
 const status = byId('current-state');
 const follow = byId('follow-cursor');
 const reduce = byId('reduced-motion');
+const reactions = byId('buzz-reactions');
 const speechForm = byId('panel-speech');
 const log = byId('event-log');
 const placeholder = byId('log-empty');
@@ -29,6 +31,7 @@ const stateNames = {
   hidden: 'Verborgen', quiet: 'Stille modus',
 };
 const lab = installPersonalityLab(buzz, stage, stateNames);
+const studio = installStudioLabs(buzz, stage);
 const animationNames = {
   hover: 'Zweef', blink: 'Knipper', 'look-at': 'Kijk naar doel', 'follow-cursor': 'Volg cursor',
   think: 'Denk', speak: 'Spreek', celebrate: 'Vier', 'fly-to': 'Vlieg naar doel',
@@ -84,6 +87,7 @@ function selectTab(active) {
     byId(tab.getAttribute('aria-controls')).hidden = !selected;
   }
   lab.setVisible(active.id === 'tab-personality');
+  studio.setVisible(active.id === 'tab-studio');
 }
 for (const [index, tab] of tabs.entries()) {
   tab.addEventListener('click', () => selectTab(tab));
@@ -111,6 +115,7 @@ function syncControls() {
   const settings = buzz.settings;
   follow.checked = settings.followCursor;
   reduce.checked = settings.reducedMotion;
+  reactions.checked = settings.reactions;
   for (const input of ranges) {
     const key = input.dataset.option;
     input.value = settings[key];
@@ -125,6 +130,7 @@ reduce.addEventListener('change', () => {
   buzz.configure({ reducedMotion: reduce.checked });
   syncControls();
 });
+reactions.addEventListener('change', () => buzz.configure({ reactions: reactions.checked }));
 for (const input of ranges) {
   input.addEventListener('input', () => {
     buzz.configure({ [input.dataset.option]: input.valueAsNumber });
@@ -212,7 +218,10 @@ function addLog(name, detail) {
   clock.dateTime = now.toISOString();
   clock.textContent = time.format(now);
   label.textContent = name;
-  data.textContent = Object.values(detail).map(value => typeof value === 'number' ? Math.round(value) : value).join(' · ');
+  data.textContent = Object.values(detail).map(value => {
+    if (value && typeof value === 'object') return Object.values(value).join(' / ');
+    return typeof value === 'number' ? formatter.format(value) : value;
+  }).join(' · ');
   entry.append(clock, label, data);
   log.prepend(entry);
   if (log.childElementCount > 40) log.lastElementChild.remove();
@@ -262,6 +271,7 @@ byId('reset').addEventListener('click', () => {
   buzz.reset();
   buzz.configure({ boundary: stage });
   lab.reset();
+  studio.reset();
   speechForm.reset();
   marker.hidden = true;
   selectTab(tabs[0]);

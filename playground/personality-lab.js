@@ -65,9 +65,11 @@ export function installPersonalityLab(buzz, stage, states) {
     presets.set(id, addButton('presets', label, () => apply({ personality: id })));
   }
   for (const [id, scene] of Object.entries(SCENE_CATALOG)) {
-    const button = addButton(scene.rare ? 'rare' : 'scenes', scene.label, () => void play(id));
-    button.dataset.scene = id;
-    scenes.set(id, button);
+    if (!scene.cinematic) {
+      const button = addButton(scene.rare ? 'rare' : 'scenes', scene.label, () => void play(id));
+      button.dataset.scene = id;
+      scenes.set(id, button);
+    }
     scenePicker.add(new Option(scene.label, id));
   }
 
@@ -99,7 +101,7 @@ export function installPersonalityLab(buzz, stage, states) {
       button.toggleAttribute('data-playing', scene === id);
       button.disabled = Boolean(blocked && blocked !== 'not-visible');
     }
-    field('current').textContent = scene ? SCENE_CATALOG[scene].label : 'In rust';
+    field('current').textContent = scene ? SCENE_CATALOG[scene]?.label ?? scene : 'In rust';
     field('state').textContent = states[buzz.state];
     field('random').disabled = Boolean(blocked && blocked !== 'not-visible');
     field('stop').disabled = !scene;
@@ -153,9 +155,8 @@ export function installPersonalityLab(buzz, stage, states) {
   scenePicker.addEventListener('change', editScene);
   document.addEventListener('visibilitychange', refreshClock);
 
-  function saveHistory({ name, source, status }) {
+  function saveHistory({ name, source, status, label = name }) {
     const entry = document.createElement('li');
-    const label = SCENE_CATALOG[name].label;
     const outcome = status === 'finished' ? 'afgerond' : status === 'cancelled' ? 'onderbroken' : 'gestart';
     entry.textContent = time.format(new Date()) + ' · ' + label + ' · ' + outcome +
       (source === 'autonomous' ? ' · automatisch' : '');
