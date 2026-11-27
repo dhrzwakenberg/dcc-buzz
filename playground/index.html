@@ -88,6 +88,7 @@
           <button type="button" id="tab-character" role="tab" aria-controls="panel-character" aria-selected="true">Karakter</button>
           <button type="button" id="tab-motion" role="tab" aria-controls="panel-motion" aria-selected="false" tabindex="-1">Beweging</button>
           <button type="button" id="tab-speech" role="tab" aria-controls="panel-speech" aria-selected="false" tabindex="-1">Spraak</button>
+          <button type="button" id="tab-personality" role="tab" aria-controls="panel-personality" aria-selected="false" tabindex="-1">Personality Lab</button>
         </div>
         <div class="control-body">
           <div id="panel-character" role="tabpanel" aria-labelledby="tab-character">
@@ -129,6 +130,74 @@
               <button type="button" id="dismiss" class="button secondary">Sluit bericht</button>
             </div>
           </form>
+          <div id="panel-personality" class="lab" role="tabpanel" aria-labelledby="tab-personality" hidden>
+            <div class="lab-status">
+              <div><span>Scène</span><strong id="lab-current">In rust</strong></div>
+              <div><span>Gedrag</span><strong id="lab-state">In rust</strong></div>
+              <div><span>Volgende scène</span><strong id="lab-countdown">–</strong></div>
+            </div>
+            <fieldset class="lab-group">
+              <legend>Persoonlijkheid</legend>
+              <div class="lab-presets" id="lab-presets"></div>
+            </fieldset>
+            <div class="lab-options">
+              <label class="toggle-row"><span>Autonome scènes</span><input id="lab-auto" type="checkbox" role="switch"></label>
+              <label class="toggle-row"><span>Demomodus</span><input id="lab-demo" type="checkbox" role="switch" aria-describedby="lab-demo-note"></label>
+              <label class="toggle-row"><span>Zeldzame verrassingen</span><input id="lab-eggs" type="checkbox" role="switch"></label>
+              <small id="lab-demo-note">Demo gebruikt 3–7 seconden tussen scènes.</small>
+            </div>
+            <div class="lab-ranges">
+              <label for="lab-activity">Activiteit <output id="lab-activity-value"></output></label>
+              <input id="lab-activity" type="range" min="0" max="2" step=".1">
+              <label for="lab-intensity">Bewegingsintensiteit <output id="lab-intensity-value"></output></label>
+              <input id="lab-intensity" type="range" min="0" max="1.5" step=".05">
+            </div>
+            <div class="lab-actions">
+              <button type="button" class="button primary" id="lab-random">Willekeurige scène</button>
+              <button type="button" class="button secondary" id="lab-stop" disabled>Onderbreek</button>
+            </div>
+            <fieldset class="lab-group">
+              <legend>Speel een scène</legend>
+              <div class="lab-scenes" id="lab-scenes"></div>
+            </fieldset>
+            <details class="lab-detail">
+              <summary>Verrassingen uitproberen</summary>
+              <div class="lab-scenes" id="lab-rare"></div>
+            </details>
+            <details class="lab-detail">
+              <summary>Planning en scènegewichten</summary>
+              <form id="lab-interval" class="lab-editor">
+                <div class="lab-fields">
+                  <label>Min. interval (s)<input id="lab-min" type="number" min="1" max="3600" required></label>
+                  <label>Max. interval (s)<input id="lab-max" type="number" min="1" max="3600" required></label>
+                </div>
+                <div class="lab-actions">
+                  <button type="submit" class="button secondary" id="lab-apply-interval">Interval instellen</button>
+                  <button type="button" class="text-button" id="lab-default-interval">Volg preset</button>
+                </div>
+              </form>
+              <form id="lab-scene-options" class="lab-editor">
+                <label for="lab-scene-select">Scène</label>
+                <select id="lab-scene-select"></select>
+                <div class="lab-fields">
+                  <label>Gewicht<input id="lab-weight" type="number" min="0" max="100" step=".1" required></label>
+                  <label>Wachttijd (s)<input id="lab-cooldown" type="number" min="0" max="3600" required></label>
+                </div>
+                <button type="submit" class="button secondary">Scène-instellingen opslaan</button>
+              </form>
+            </details>
+            <details class="lab-detail">
+              <summary>Stille modus en toegankelijkheid</summary>
+              <label class="toggle-row"><span>Stille modus</span><input id="lab-quiet" type="checkbox" role="switch"></label>
+              <label class="toggle-row"><span>Minder beweging</span><input id="lab-reduce" type="checkbox" role="switch"></label>
+            </details>
+            <details class="lab-detail">
+              <summary>Scènegeschiedenis</summary>
+              <p id="lab-empty">Er is nog geen scène gespeeld.</p>
+              <ol id="lab-history" aria-label="Scènegeschiedenis"></ol>
+            </details>
+            <button type="button" class="text-button lab-reset" id="lab-reset">Herstel Personality Lab</button>
+          </div>
         </div>
       </section>
     </div>

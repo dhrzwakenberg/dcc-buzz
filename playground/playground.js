@@ -1,4 +1,5 @@
 import { ANIMATIONS, BUZZ_EVENTS, EXPRESSIONS, STATES } from '../src/buzz.js';
+import { installPersonalityLab } from './personality-lab.js';
 
 const byId = id => document.getElementById(id);
 const buzz = byId('buzz');
@@ -27,6 +28,7 @@ const stateNames = {
   guiding: 'Begeleiden', celebrating: 'Vieren', sleeping: 'Slapen',
   hidden: 'Verborgen', quiet: 'Stille modus',
 };
+const lab = installPersonalityLab(buzz, stage, stateNames);
 const animationNames = {
   hover: 'Zweef', blink: 'Knipper', 'look-at': 'Kijk naar doel', 'follow-cursor': 'Volg cursor',
   think: 'Denk', speak: 'Spreek', celebrate: 'Vier', 'fly-to': 'Vlieg naar doel',
@@ -81,6 +83,7 @@ function selectTab(active) {
     tab.tabIndex = selected ? 0 : -1;
     byId(tab.getAttribute('aria-controls')).hidden = !selected;
   }
+  lab.setVisible(active.id === 'tab-personality');
 }
 for (const [index, tab] of tabs.entries()) {
   tab.addEventListener('click', () => selectTab(tab));
@@ -114,10 +117,14 @@ function syncControls() {
     const output = input.closest('label').querySelector('output');
     output.textContent = formatter.format(settings[key]) + units[key];
   }
+  lab.sync();
 }
 
 follow.addEventListener('change', () => buzz.playAnimation('follow-cursor', { enabled: follow.checked }));
-reduce.addEventListener('change', () => buzz.configure({ reducedMotion: reduce.checked }));
+reduce.addEventListener('change', () => {
+  buzz.configure({ reducedMotion: reduce.checked });
+  syncControls();
+});
 for (const input of ranges) {
   input.addEventListener('input', () => {
     buzz.configure({ [input.dataset.option]: input.valueAsNumber });
@@ -213,6 +220,7 @@ function addLog(name, detail) {
 }
 
 for (const name of Object.values(BUZZ_EVENTS)) {
+  if (name === BUZZ_EVENTS.sceneSchedule) continue;
   buzz.addEventListener(name, event => {
     if (name === BUZZ_EVENTS.position) reportPosition();
     syncControls();
@@ -253,6 +261,7 @@ byId('clear').addEventListener('click', clearLog);
 byId('reset').addEventListener('click', () => {
   buzz.reset();
   buzz.configure({ boundary: stage });
+  lab.reset();
   speechForm.reset();
   marker.hidden = true;
   selectTab(tabs[0]);

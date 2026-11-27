@@ -235,6 +235,8 @@ buzz-assistant {
 }
 .tabs button[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--accent); }
 .tabs button:hover, .text-button:hover { color: var(--accent); }
+.tabs { grid-template-columns: .88fr 1fr .73fr 1.3fr; }
+.tabs button { line-height: 1.2; padding: 5px 2px; }
 .control-body { padding: 17px 16px 16px; }
 fieldset { margin: 0; padding: 0; min-width: 0; border: 0; }
 legend, .state-control label, form > label { font-size: .82rem; font-weight: 700; }
@@ -291,10 +293,61 @@ input[role="switch"]:checked::after { margin-left: auto; background: var(--accen
 .range-list label > span { display: flex; justify-content: space-between; }
 .range-list output { color: var(--accent); font-family: var(--mono); }
 input[type="range"] { margin: 0; width: 100%; accent-color: var(--accent); }
+button:disabled { cursor: default; opacity: .52; }
 form { display: grid; gap: 8px; }
 form label:not(.toggle-row) { margin-top: 3px; }
 textarea { resize: vertical; }
 .speech-actions, .sim-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.lab { display: grid; gap: 13px; }
+.lab-status {
+  display: grid;
+  grid-template-columns: 1.1fr .95fr 1fr;
+  gap: 6px;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--input);
+}
+.lab-status > div { display: grid; gap: 2px; min-width: 0; }
+.lab-status span { color: var(--muted); font-size: .65rem; }
+.lab-status strong { color: var(--accent); font: 700 .68rem/1.35 var(--mono); overflow-wrap: anywhere; }
+.lab-presets, .lab-scenes, .lab-fields { display: grid; gap: 6px; }
+.lab-presets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lab-scenes, .lab-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lab-presets button, .lab-scenes button {
+  min-height: 33px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  background: var(--raised);
+  font-size: .74rem;
+  overflow-wrap: anywhere;
+}
+.lab-presets button[aria-pressed="true"], .lab-scenes button[data-playing], .lab-scenes button:not(:disabled):hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--selected);
+}
+.lab-options .toggle-row { min-height: 30px; }
+.lab-options small, .lab-ranges label, .lab-editor label, .lab-detail p { color: var(--muted); font-size: .74rem; }
+.lab-ranges { display: grid; gap: 5px; }
+.lab-ranges label { display: flex; justify-content: space-between; }
+.lab-ranges output { color: var(--accent); font-family: var(--mono); }
+.lab-detail { border-top: 1px solid var(--line); }
+.lab-detail summary { cursor: pointer; padding-block: 7px 1px; font-size: .77rem; color: var(--muted); }
+.lab-detail[open] summary { color: var(--accent); margin-bottom: 8px; }
+.lab-editor + .lab-editor { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line); }
+.lab-fields label { display: grid; gap: 3px; }
+.lab-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.lab-actions .button, .lab-editor .button { min-height: 33px; font-size: .74rem; }
+.lab-reset { justify-self: start; padding: 0; }
+#lab-history { margin: 0; padding-left: 16px; max-height: 110px; overflow: auto; color: var(--muted); font: .7rem/1.5 var(--mono); }
+
+@media (min-width: 1050px) and (min-height: 680px) {
+  .workspace:has(#tab-personality[aria-selected="true"]) .preview { position: sticky; top: 12px; }
+}
 
 .monitoring { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 18px; margin-top: 18px; }
 .panel-note { color: var(--muted); font-size: .71rem; }
