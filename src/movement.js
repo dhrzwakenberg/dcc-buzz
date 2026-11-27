@@ -27,21 +27,36 @@ export class Movement {
     return pointOf(this.surface);
   }
 
-  limit(target, { boundary, hoverAmplitude, scale }) {
+  bounds(boundary) {
     const viewport = this.surface.ownerDocument.documentElement;
     const bounds = boundary?.isConnected ? boundary.getBoundingClientRect() : null;
-    const { width, height } = this.surface.getBoundingClientRect();
     const left = clamp(bounds?.left ?? 0, 0, viewport.clientWidth);
     const top = clamp(bounds?.top ?? 0, 0, viewport.clientHeight);
     const right = clamp(bounds?.right ?? viewport.clientWidth, left, viewport.clientWidth);
     const bottom = clamp(bounds?.bottom ?? viewport.clientHeight, top, viewport.clientHeight);
+    return { left, top, right, bottom };
+  }
+
+  footprint(hoverAmplitude, rotation = 0) {
+    const { width, height } = this.surface.getBoundingClientRect();
+    const bank = width * .002 * Math.max(0, Math.abs(rotation) - 17);
+    return { halfWidth: width / 2 + 4, halfHeight: height / 2 + width / 18 + bank + Math.max(hoverAmplitude + 14, 22) };
+  }
+
+  availableScale({ x, y }, { boundary, hoverAmplitude, rotation }) {
+    const { left, right, top, bottom } = this.bounds(boundary);
+    const { halfWidth, halfHeight } = this.footprint(hoverAmplitude, rotation);
+    return Math.max(0, Math.min((x - left) / halfWidth, (right - x) / halfWidth,
+      (y - top) / halfHeight, (bottom - y) / halfHeight));
+  }
+
+  limit(target, { boundary, hoverAmplitude, scale, rotation }) {
+    const { left, right, top, bottom } = this.bounds(boundary);
+    const { halfWidth, halfHeight } = this.footprint(hoverAmplitude, rotation);
     const home = this.anchor();
-    // Reserve room for tilt, the largest gesture, and the configured hover offset.
-    const halfWidth = (width / 2 + 4) * scale;
-    const halfHeight = (height / 2 + width / 18 + Math.max(hoverAmplitude + 14, 22)) * scale;
     return {
-      x: boundedCenter(target.x, left, right, halfWidth) - home.x,
-      y: boundedCenter(target.y, top, bottom, halfHeight) - home.y,
+      x: boundedCenter(target.x, left, right, halfWidth * scale) - home.x,
+      y: boundedCenter(target.y, top, bottom, halfHeight * scale) - home.y,
     };
   }
 

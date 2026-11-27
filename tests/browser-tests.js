@@ -1,4 +1,5 @@
-import { ANIMATIONS, BUZZ_EVENTS, DEFAULTS, EXPRESSIONS, SCENE_CATALOG, STATES } from '../src/buzz.js';
+import { ANIMATIONS, BUZZ_EVENTS, DEFAULTS, EFFECT_CATALOG, EXPRESSIONS, EYE_SHAPES, SCENE_CATALOG, STATES,
+  sceneDefinition, validateScene } from '../src/buzz.js';
 import { Personality } from '../src/personality.js';
 
 const fixture = document.getElementById('fixture');
@@ -138,6 +139,9 @@ check('Extreme flight targets and full tilt stay inside the stage', async () => 
   inside();
   await buzz.flyTo({ x: 10000, y: 10000 });
   inside();
+  await buzz.flyTo({ x: 10000, y: -10000 }, { duration: 0 });
+  await buzz.setDepth({ z: .8, pitch: -24, roll: 24 }, { duration: 0 });
+  inside();
 });
 
 check('Instances keep independent settings, state, SVG definitions and input', async () => {
@@ -236,7 +240,7 @@ check('Static SVG parses and decodes without CSS or external assets', async () =
 
 check('All 14 scenes return to the same host pose, position and semantic state', async () => {
   const buzz = await create({ autonomous: false, hoverSpeed: 0, tilt: 14, scale: 1.25 });
-  const keys = Object.keys(SCENE_CATALOG);
+  const keys = Object.keys(SCENE_CATALOG).filter(name => !SCENE_CATALOG[name].cinematic);
   assert(keys.length === 14 && keys.filter(key => SCENE_CATALOG[key].rare).length === 6, 'Scene catalogue is incomplete');
   if (osReduced) {
     for (const name of keys) assert(!(await buzz.playScene(name)), 'OS reduced motion allowed ' + name);
@@ -447,6 +451,189 @@ check('Optional audio stays off by default and receives an abort on quiet mode',
   assert(seen[0].signal.aborted && buzz.speak('Nog stil', { duration: 0 }), 'Quiet did not mute the optional audio');
   await tick();
   assert(seen.length === 1, 'Quiet unexpectedly invoked audio');
+});
+
+check('Every vector glyph can be selected independently and exports without hidden artwork', async () => {
+  const buzz = await create({ autonomous: false, hoverSpeed: 0 });
+  const find = side => part(buzz, '[data-part="' + side + '-eye"] [data-glyph]:not([hidden])');
+  for (const [i, name] of EYE_SHAPES.entries()) {
+    const other = EYE_SHAPES[(i + 1) % EYE_SHAPES.length];
+    buzz.setFace({ left: { shape: name }, right: { shape: other } });
+    assert(find('left').dataset.glyph === name && find('right').dataset.glyph === other, 'Wrong glyph ' + name);
+  }
+  buzz.setFace({ left: { shape: 'spinner', x: 5, y: -3, scale: 1.2, lid: .6, brow: 'raised' },
+    right: { shape: 'pixel', x: -4, scale: .8 }, mouth: 'yawn', accent: 'tears' });
+  await tick();
+  assert(find('left').querySelector('.eye-spin').getAnimations().length === (osReduced ? 0 : 1), 'Spinner motion preference was ignored');
+  assert(part(buzz, '[data-part="left-eye"] .gaze').style.transform !== part(buzz, '[data-part="right-eye"] .gaze').style.transform,
+    'Eye positions are not independent');
+  const svg = new DOMParser().parseFromString(buzz.exportSVG(), 'image/svg+xml');
+  assert([...svg.querySelectorAll('[data-glyph]')].map(item => item.dataset.glyph).join(',') === 'spinner,pixel' &&
+    svg.querySelector('[data-accent="tears"]') && !svg.querySelector('[data-accent="blush"]'), 'SVG export included hidden glyphs');
+  buzz.setFace(null);
+  assert(find('left').dataset.glyph === 'default' && find('right').dataset.glyph === 'default', 'Default face was not restored');
+});
+
+check('Perspective changes visual size and shadow while retaining XY and manual scale', async () => {
+  const buzz = await create({ autonomous: false, hoverSpeed: 0 });
+  const original = buzz.position;
+  const display = part(buzz, '[data-part="face"] > rect');
+  const baseline = display.getBoundingClientRect().width;
+  assert(await buzz.setDepth({ z: -.8, pitch: 7, roll: 0 }, { duration: 78 }), 'Retreat did not settle');
+  assert(display.getBoundingClientRect().width < baseline * .73, 'Depth did not shrink Buzz');
+  assert(buzz.position.x === original.x && buzz.position.y === original.y && buzz.settings.scale === 1, 'Depth overwrote XY or scale');
+  const retreat = part(buzz, '.depth-shadow').style.transform;
+  assert(await buzz.setDepth({ z: .64, pitch: -6, roll: 2 }, { duration: 90 }), 'Approach did not settle');
+  assert(display.getBoundingClientRect().width > baseline * 1.18 &&
+    part(buzz, '.depth-shadow').style.transform !== retreat, 'Approach did not enlarge Buzz and update its shadow');
+  if (!osReduced) {
+    const controller = new AbortController();
+    const pending = buzz.setDepth({ z: -.9 }, { duration: 900, signal: controller.signal });
+    controller.abort();
+    assert(!(await pending) && buzz.depth.z === .64 && !part(buzz, '.depth').getAnimations().length, 'Aborted depth transition leaked');
+  }
+  buzz.reset();
+  assert(buzz.depth.z === 0 && buzz.depth.pitch === 0 && buzz.depth.roll === 0, 'Depth reset left an old pose');
+});
+
+check('All effects have bounded lifetimes, and fictional windows stay on the display', async () => {
+  const buzz = await create({ autonomous: false, hoverSpeed: 0 });
+  for (const name of Object.keys(EFFECT_CATALOG)) {
+    const effect = buzz.playEffect(name, { duration: 100, count: 5, color: '#a8e7d8' });
+    const group = part(buzz, '[data-effect-run="' + name + '"]');
+    assert(group?.children.length === (osReduced || name === 'fictional-error' ? 1 : 5), 'Wrong particle count for ' + name);
+    if (name === 'fictional-error') {
+      assert(group.textContent.includes('SIMULATIE') && group.textContent.includes('Fictieve fout'), 'Fictional error is not marked');
+      await tick();
+      const visual = group.getBoundingClientRect();
+      const display = part(buzz, '[data-part="face"] > rect').getBoundingClientRect();
+      assert(visual.left >= display.left - 1 && visual.right <= display.right + 1, 'Fictional popup escaped the display');
+    }
+    assert(await effect && part(buzz, '.fx-field').hidden, 'Effect did not clean up: ' + name);
+  }
+  const pending = buzz.playEffect('hearts', { duration: 4000, attach: 'stage', position: { x: -400, y: -400 } });
+  await tick();
+  const area = fixture.getBoundingClientRect();
+  const field = part(buzz, '.fx-field').getBoundingClientRect();
+  assert(field.left >= area.left - 1 && field.top >= area.top - 1, 'Detached effect lost its boundary');
+  buzz.setState('quiet');
+  assert(!(await pending) && !(await buzz.playEffect('glitch')) && part(buzz, '.fx-field').hidden, 'Quiet did not stop effects');
+}, 5500);
+
+check('All 15 cinematic scenes restore pose, position, shadow, speech and effects', async () => {
+  const buzz = await create({ autonomous: false, hoverSpeed: 0 });
+  const names = Object.keys(SCENE_CATALOG).filter(id => SCENE_CATALOG[id].cinematic);
+  assert(names.length === 15, 'Cinematic catalogue is incomplete');
+  buzz.setFace({ left: { shape: 'pixel' }, right: { shape: 'star' } });
+  const face = JSON.stringify(buzz.face);
+  const home = buzz.position;
+  for (const name of names) {
+    const promise = buzz.playScene(name, { speed: 12 });
+    if (osReduced) {
+      assert(!(await promise), 'Reduced motion played cinematic scene ' + name);
+      continue;
+    }
+    assert(buzz.personalityStatus.scene === name && part(buzz, '.scene-depth').getAnimations().length, 'No depth track for ' + name);
+    if (name === 'mission-accomplished') {
+      assert(!part(buzz, '.bubble').hidden && part(buzz, '[data-effect-run="confetti"]'), 'Parallel scene cues did not start together');
+    }
+    await pause(70);
+    assert(buzz.personalityStatus.progress > 0 && buzz.personalityStatus.progress <= 1, 'Progress unavailable for ' + name);
+    assert(await promise, 'Cinematic scene did not finish ' + name);
+    assert(buzz.state === 'idle' && JSON.stringify(buzz.face) === face && buzz.position.x === home.x && buzz.position.y === home.y,
+      'Scene left a persistent change ' + name);
+    assert(!part(buzz, '.scene-depth').getAnimations().length && !part(buzz, '.scene-shadow').getAnimations().length &&
+      part(buzz, '.fx-field').hidden && part(buzz, '.bubble').hidden, 'Temporary cue outlived scene ' + name);
+  }
+}, 6500);
+
+check('Scene JSON validates built-ins, rejects invalid payloads and plays plain-text cues', async () => {
+  for (const name of Object.keys(SCENE_CATALOG)) {
+    const exported = sceneDefinition(name);
+    assert(validateScene(JSON.parse(JSON.stringify(exported))).name === name, 'Failed scene round-trip ' + name);
+  }
+  const definition = { version: 1, label: 'Lokale test', name: 'local-test', duration: 400, beats: [
+    [0, { face: { left: { shape: 'heart' }, right: { shape: 'count-8' } }, fx: [{ name: 'thought' }],
+      speech: { text: '<img src="invalid" onerror="alert(1)">', typing: false, duration: 300 } }],
+  ] };
+  for (const bad of [{ ...definition, script: 'alert(1)' }, { ...definition, path: [[1, 0, 0, 0], [0, 0, 0, 0]] },
+    { ...definition, beats: [[0, { fx: [{ name: 'hearts', color: 'url(external)' }] }]] }]) {
+    let refused = false;
+    try { validateScene(bad); } catch { refused = true; }
+    assert(refused, 'Invalid scene was accepted');
+  }
+  const buzz = await create({ autonomous: false });
+  const pending = buzz.playSceneDefinition(definition);
+  if (osReduced) {
+    assert(!(await pending), 'Reduced motion accepted an imported scene');
+    return;
+  }
+  assert(part(buzz, '.message').textContent === definition.beats[0][1].speech.text && !part(buzz, '.message img'), 'Imported speech was interpreted as markup');
+  assert(await pending && part(buzz, '.fx-field').hidden, 'Imported scene did not finish or clean up');
+});
+
+check('Opt-in click, double-click, drag and wake preserve the original help event', async () => {
+  const buzz = await create({ autonomous: false });
+  const character = part(buzz, '.character');
+  const reactions = [];
+  let help = 0;
+  buzz.addEventListener(BUZZ_EVENTS.reaction, ({ detail }) => reactions.push(detail.trigger));
+  buzz.addEventListener(BUZZ_EVENTS.interact, () => { help++; });
+  character.click();
+  assert(help === 1 && !reactions.length, 'Default click changed or triggered an opt-in reaction');
+  buzz.configure({ reactions: true });
+  character.click();
+  if (osReduced) {
+    assert(help === 2 && !reactions.length, 'Reduced motion enabled reactions');
+    return;
+  }
+  character.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+  buzz.sleep();
+  character.click();
+  assert(buzz.state === 'idle' && help === 3, 'Clicking sleeping Buzz did not wake it');
+  const before = buzz.position;
+  character.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 5, button: 0, clientX: before.x, clientY: before.y }));
+  window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 5, clientX: before.x + 50, clientY: before.y + 18 }));
+  window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 5 }));
+  character.click();
+  assert(buzz.position.x > before.x && help === 3 && reactions.join(',') === 'click,double-click,wake,drop',
+    'Drag, click suppression or wake reaction failed: ' + reactions.join(','));
+});
+
+check('Hover, rapid motion, playful motion and prolonged proximity are distinct opt-in reactions', async () => {
+  if (osReduced) return;
+  for (const name of ['hover', 'rapid', 'playful', 'nearby']) {
+    const buzz = await create({ autonomous: false, reactions: true, hoverSpeed: 0 });
+    const { x, y } = buzz.position;
+    const found = [];
+    buzz.addEventListener(BUZZ_EVENTS.reaction, ({ detail }) => found.push(detail.trigger));
+    const move = shift => window.dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', clientX: x + shift, clientY: y }));
+    if (name === 'hover') part(buzz, '.character').dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+    else {
+      move(0);
+      if (name === 'rapid') { await pause(45); move(88); }
+      if (name === 'playful') {
+        for (const shift of [20, -20, 20, -20]) { await pause(95); move(shift); }
+      }
+    }
+    await until(() => found.includes(name), 1950);
+    buzz.remove();
+  }
+}, 5000);
+
+check('Scene audio cues are opt-in, synchronized and abortable without a speech adapter', async () => {
+  const buzz = await create({ autonomous: false });
+  if (osReduced) return;
+  const cues = [];
+  buzz.configure({ audioAdapter: { cue: event => cues.push(event) } });
+  await buzz.playScene('falling-in-love', { speed: 12 });
+  assert(!cues.length, 'Sound cue played with audio disabled');
+  buzz.configure({ audioEnabled: true });
+  const pending = buzz.playScene('falling-in-love');
+  await until(() => cues.length === 1);
+  assert(cues[0].name === 'chirp' && cues[0].scene === 'falling-in-love', 'Wrong audio cue');
+  buzz.interruptScene();
+  assert(!(await pending) && cues[0].signal.aborted, 'Interrupt did not abort the cue');
 });
 
 let failures = 0;

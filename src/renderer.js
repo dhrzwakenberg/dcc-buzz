@@ -1,3 +1,5 @@
+import { accentArt, eyeArt } from './face-art.js';
+
 const colors = {
   green: '#009C82',
   blue: '#85CEE4',
@@ -8,6 +10,14 @@ const colors = {
 };
 
 let count = 0;
+
+function groundShadow(id) {
+  return `<defs><radialGradient id="` + id + `">
+    <stop stop-color="#131a1b" stop-opacity=".31"/>
+    <stop offset="1" stop-color="#131a1b" stop-opacity="0"/>
+    </radialGradient></defs>
+    <ellipse data-part="ground-shadow" cx="180" cy="218" rx="112" ry="12" fill="url(#` + id + `)"/>`;
+}
 
 function rotor(x, y, index) {
   return `
@@ -34,7 +44,7 @@ function eye(side, x) {
       <g class="gaze">
         <g class="lids">
           <g class="blink">
-            <g class="eye-pose"><ellipse rx="9" ry="14"/></g>
+            <g class="eye-pose">` + eyeArt() + `</g>
           </g>
         </g>
       </g>
@@ -44,13 +54,7 @@ function eye(side, x) {
 function character(shadowId) {
   return `
   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 245" aria-hidden="true" focusable="false">
-    <defs>
-      <radialGradient id="` + shadowId + `">
-        <stop stop-color="#131a1b" stop-opacity=".31"/>
-        <stop offset="1" stop-color="#131a1b" stop-opacity="0"/>
-      </radialGradient>
-    </defs>
-    <ellipse data-part="ground-shadow" cx="180" cy="218" rx="112" ry="12" fill="url(#` + shadowId + `)"/>
+    ` + groundShadow(shadowId) + `
     <g data-part="tilt">
       <g data-part="arms" fill="none" stroke-linecap="round">
         <path d="M62 49 L180 120 L298 49 M62 179 L180 120 L298 179" stroke="#777b7a" stroke-width="15"/>
@@ -68,6 +72,7 @@ function character(shadowId) {
           <path class="brow" transform="translate(148 95)"/>
           <path class="brow" transform="translate(212 95)"/>
         </g>
+        ` + accentArt + `
         <path data-part="mouth" d="M170 143 Q180 154 190 143 Q180 154 170 143Z" stroke="` + colors.blue + `" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
       </g>
       <circle data-part="led" cx="180" cy="176" r="3" fill="` + colors.light + `"/>
@@ -105,25 +110,30 @@ export function render(shadow) {
   style.rel = 'stylesheet';
   style.href = new URL('./buzz.css', import.meta.url);
   const template = document.createElement('template');
+  const id = 'buzz-shadow-' + ++count;
   template.innerHTML = `
     <div class="surface" hidden>
       <div class="placement">
         <div class="size">
-          <div class="action">
+          <div class="depth-shadow" aria-hidden="true">
+            <svg class="scene-shadow" viewBox="0 0 360 245" focusable="false">` + groundShadow(id + '-live') + `</svg>
+          </div>
+          <div class="depth"><div class="action">
             <div class="scene-flight">
               <div class="scene-mask">
-                <div class="scene-orientation">
-                  <button type="button" class="character" aria-label="Vraag Buzz om hulp">
-                    <span class="ambient">` + character('buzz-shadow-' + ++count) + `</span>
-                  </button>
-                </div>
+                <div class="scene-depth"><div class="scene-orientation"><div class="reaction">
+                    <button type="button" class="character" aria-label="Vraag Buzz om hulp">
+                      <span class="ambient">` + character(id) + `</span>
+                    </button>
+                </div></div></div>
               </div>
               <div class="scene-divider" aria-hidden="true"></div>
             </div>
-          </div>
+          </div></div>
         </div>
       </div>
     </div>
+    <div class="fx-field" hidden aria-hidden="true"><svg width="100%" height="100%" focusable="false"></svg></div>
     <div class="bubble" hidden>
       <div>
         <span class="speaker">Buzz</span>
@@ -145,6 +155,11 @@ export function render(shadow) {
     placement: shadow.querySelector('.placement'),
     size: shadow.querySelector('.size'),
     action: shadow.querySelector('.action'),
+    depth: shadow.querySelector('.depth'),
+    depthShadow: shadow.querySelector('.depth-shadow'),
+    sceneDepth: shadow.querySelector('.scene-depth'),
+    sceneShadow: shadow.querySelector('.scene-shadow'),
+    reaction: shadow.querySelector('.reaction'),
     sceneFlight: shadow.querySelector('.scene-flight'),
     sceneOrientation: shadow.querySelector('.scene-orientation'),
     sceneMask: shadow.querySelector('.scene-mask'),
@@ -152,8 +167,9 @@ export function render(shadow) {
     ambient: shadow.querySelector('.ambient'),
     tilt: shadow.querySelector('[data-part="tilt"]'),
     effects: [...shadow.querySelectorAll('[data-effect]')],
+    effectsField: shadow.querySelector('.fx-field'),
     button: shadow.querySelector('.character'),
-    svg: shadow.querySelector('svg'),
+    svg: shadow.querySelector('.ambient svg'),
     bubble: shadow.querySelector('.bubble'),
     message: shadow.querySelector('.message'),
     announcement: shadow.querySelector('.announce'),
@@ -161,7 +177,7 @@ export function render(shadow) {
   };
 }
 
-export function staticSvg(svg, { tilt, gaze, lid, blink }) {
+export function staticSvg(svg, { tilt, eyes, blink }) {
   const picture = svg.cloneNode(true);
   picture.removeAttribute('aria-hidden');
   picture.removeAttribute('focusable');
@@ -170,16 +186,17 @@ export function staticSvg(svg, { tilt, gaze, lid, blink }) {
   picture.setAttribute('width', '360');
   picture.setAttribute('height', '245');
   picture.querySelector('[data-part="tilt"]').setAttribute('transform', 'rotate(' + tilt + ' 180 120)');
+  for (const hidden of picture.querySelectorAll('[hidden]')) hidden.remove();
   for (const eye of picture.querySelectorAll('.eye-pose')) {
     eye.setAttribute('transform', 'scale(' + eye.dataset.pose + ')');
     delete eye.dataset.pose;
   }
-  for (const layer of picture.querySelectorAll('.gaze')) {
-    layer.setAttribute('transform', 'translate(' + gaze.x + ' ' + gaze.y + ')');
-  }
-  for (const layer of picture.querySelectorAll('.lids')) {
-    layer.setAttribute('transform', 'scale(1 ' + lid + ')');
-  }
+  [...picture.querySelectorAll('.gaze')].forEach((layer, index) => {
+    const { x, y, lid } = eyes[index];
+    layer.setAttribute('transform', 'translate(' + x + ' ' + y + ')');
+    layer.querySelector('.lids').setAttribute('transform', 'scale(1 ' + lid + ')');
+  });
+  for (const glyph of picture.querySelectorAll('[data-glyph]')) glyph.setAttribute('color', '#85CEE4');
   picture.querySelector('[data-part="effects"]').replaceChildren();
   if (blink) {
     for (const layer of picture.querySelectorAll('.blink')) layer.setAttribute('transform', 'scale(1 .12)');

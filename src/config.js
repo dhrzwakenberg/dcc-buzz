@@ -20,6 +20,7 @@ export const DEFAULTS = Object.freeze({
   easterEggs: true,
   audioEnabled: false,
   audioAdapter: null,
+  reactions: false,
 });
 
 const ranges = {
@@ -63,7 +64,9 @@ export function readOptions(current, options) {
       }
       next[key] = Object.freeze(Object.fromEntries(entries));
     } else if (key === 'audioAdapter') {
-      if (value !== null && typeof value?.play !== 'function') throw new TypeError('audioAdapter must expose play() or be null');
+      if (value !== null && (typeof value?.play !== 'function' && typeof value?.cue !== 'function')) {
+        throw new TypeError('audioAdapter must expose play() or cue(), or be null');
+      }
       next[key] = value;
     } else if (key === 'boundary') {
       if (value !== null && value?.nodeType !== 1) throw new TypeError('boundary must be an Element or null');

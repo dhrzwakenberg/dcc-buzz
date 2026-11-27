@@ -1,4 +1,5 @@
 import { PERSONALITIES, SCENES } from './scenes.js';
+import { sceneSpeed } from './scene-definition.js';
 
 const rareInterval = 10 * 60 * 1000;
 const rareChance = .025;
@@ -24,6 +25,9 @@ export class Personality {
 
   get scene() { return this.#session?.name ?? null; }
   get nextAt() { return this.#nextAt; }
+  get progress() {
+    return this.#session ? Math.min(1, (performance.now() - this.#session.start) / this.#session.duration) : 0;
+  }
   get status() {
     if (this.#session) return 'running';
     if (this.#nextAt !== null) return 'scheduled';
@@ -122,6 +126,14 @@ export class Personality {
 
   play(name, options = {}, source = 'manual') {
     if (!Object.hasOwn(SCENES, name)) throw new RangeError('Unknown Buzz scene: ' + name);
+    return this.#play(name, SCENES[name], options, source);
+  }
+
+  playDefinition(definition, options = {}) {
+    return this.#play(definition.name, definition, options, 'manual');
+  }
+
+  #play(name, scene, options, source) {
     if (this.#blocked || options.signal?.aborted) return Promise.resolve(false);
     this.cancel('replaced');
     if (this.#session || this.#blocked || options.signal?.aborted) return Promise.resolve(false);
@@ -130,17 +142,19 @@ export class Personality {
     const now = Date.now();
     this.#last = name;
     this.#recent.set(name, now);
-    if (SCENES[name].rare && source === 'autonomous') this.#lastRare = now;
+    if (scene.rare && source === 'autonomous') this.#lastRare = now;
     const abort = () => this.cancel('aborted');
     options.signal?.addEventListener('abort', abort, { once: true });
-    const session = { name, source, controller, detach: () => options.signal?.removeEventListener('abort', abort) };
+    const speed = sceneSpeed(options.speed);
+    const session = { name, label: scene.label, source, controller, start: performance.now(),
+      duration: scene.duration / speed, detach: () => options.signal?.removeEventListener('abort', abort) };
     this.#session = session;
-    this.notify('start', { name, source });
+    this.notify('start', { name, source, label: scene.label });
     if (this.#session !== session) return Promise.resolve(false);
     this.#announceSchedule();
     const { motionIntensity, personality } = this.#settings;
     const intensity = Math.min(1.5, motionIntensity * PERSONALITIES[personality].motion);
-    return this.player.play(SCENES[name], { intensity, speed: options.speed, signal: controller.signal }).then(
+    return this.player.play(scene, { name, source, intensity, speed, signal: controller.signal }).then(
       finished => {
         this.#finish(session, finished, finished ? 'completed' : 'cancelled');
         return finished && !controller.signal.aborted;
@@ -157,7 +171,8 @@ export class Personality {
     if (this.#session !== session) return;
     this.#session = null;
     session.detach();
-    this.notify('end', { name: session.name, source: session.source, status: finished ? 'finished' : 'cancelled', reason });
+    this.notify('end', { name: session.name, source: session.source, label: session.label,
+      status: finished ? 'finished' : 'cancelled', reason });
     this.#schedule();
   }
 

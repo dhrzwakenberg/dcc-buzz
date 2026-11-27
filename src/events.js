@@ -9,6 +9,9 @@ export const BUZZ_EVENTS = Object.freeze({
   sceneStart: 'buzz-scenestart',
   sceneEnd: 'buzz-sceneend',
   sceneSchedule: 'buzz-sceneschedule',
+  face: 'buzz-facechange',
+  depth: 'buzz-depthchange',
+  reaction: 'buzz-reaction',
   interact: 'buzz-interact',
 });
 

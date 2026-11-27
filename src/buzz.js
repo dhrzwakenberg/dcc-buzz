@@ -1,17 +1,23 @@
 import { ANIMATIONS, Animations } from './animations.js';
 import { Behavior, STATES } from './behavior.js';
-import { DEFAULTS, milliseconds, readOptions } from './config.js';
+import { clamp, DEFAULTS, milliseconds, readOptions } from './config.js';
+import { Depth, perspectiveScale, readDepth } from './depth.js';
+import { EFFECT_CATALOG, Effects, readEffect } from './effects.js';
 import { BUZZ_EVENTS, emit } from './events.js';
-import { EXPRESSIONS, Expressions, pointOf } from './expressions.js';
+import { EXPRESSIONS, Expressions, MOUTH_SHAPES, pointOf, validateFace } from './expressions.js';
+import { BROWS, EYE_SHAPES, FACE_ACCENTS } from './face-art.js';
 import { IdleMotion, Rotors } from './idle-motion.js';
 import { Movement } from './movement.js';
 import { Personality } from './personality.js';
+import { REACTION_POSES, Reactions } from './reactions.js';
 import { render, staticSvg } from './renderer.js';
 import { ScenePlayer } from './scene-player.js';
+import { sceneDefinition, validateScene } from './scene-definition.js';
 import { PERSONALITIES, SCENE_CATALOG } from './scenes.js';
 import { Speech } from './speech.js';
 
-export { ANIMATIONS, BUZZ_EVENTS, DEFAULTS, EXPRESSIONS, PERSONALITIES, SCENE_CATALOG, STATES };
+export { ANIMATIONS, BROWS, BUZZ_EVENTS, DEFAULTS, EFFECT_CATALOG, EXPRESSIONS, EYE_SHAPES,
+  FACE_ACCENTS, MOUTH_SHAPES, PERSONALITIES, SCENE_CATALOG, STATES, sceneDefinition, validateScene };
 
 const sceneEvents = { start: BUZZ_EVENTS.sceneStart, end: BUZZ_EVENTS.sceneEnd, schedule: BUZZ_EVENTS.sceneSchedule };
 const scheduleOptions = ['personality', 'activityLevel', 'sceneInterval', 'sceneWeights', 'sceneCooldowns', 'easterEggs'];
@@ -24,6 +30,11 @@ export class BuzzAssistant extends HTMLElement {
   #animations;
   #movement;
   #speech;
+  #sceneSpeech = false;
+  #depth;
+  #effects;
+  #reactions;
+  #dragging = false;
   #idle;
   #personality;
   #paused = false;
@@ -59,6 +70,7 @@ export class BuzzAssistant extends HTMLElement {
         emit(this, BUZZ_EVENTS.speechStart, detail);
       },
       detail => {
+        this.#sceneSpeech = false;
         this.#syncActivity();
         emit(this, BUZZ_EVENTS.speechEnd, detail);
       },
@@ -66,13 +78,33 @@ export class BuzzAssistant extends HTMLElement {
       pose => this.#expressions.overlay('audio', pose),
     );
     this.#movement = new Movement(this.#parts.surface, this.#parts.placement, this.#animations,
-      position => emit(this, BUZZ_EVENTS.position, position),
+      position => {
+        this.#depth.reflow();
+        emit(this, BUZZ_EVENTS.position, position);
+      },
       () => this.#speech.place(),
     );
+    this.#depth = new Depth(this.#parts, (desired, roll) => this.#fitDepth(desired, roll), changed => {
+      this.#syncActivity();
+      this.#speech.place();
+      if (changed) emit(this, BUZZ_EVENTS.depth, this.depth);
+    });
+    const actor = () => this.#parts.tilt.getBoundingClientRect();
+    const display = this.#parts.svg.querySelector('[data-part="face"] > rect');
+    this.#effects = new Effects(this.#parts.effectsField, () => this.#movement.bounds(this.#settings.boundary),
+      actor, () => display.getBoundingClientRect());
+    this.#reactions = new Reactions(this.#parts.button, actor, trigger => this.#react(trigger),
+      (phase, point) => this.#drag(phase, point));
     const rotors = new Rotors(this.#parts.svg);
-    const move = (x, y) => this.#movement.relative(x, y, this.#settings);
+    const move = (x, y) => this.#movement.relative(x, y, this.#motionSettings());
     const blink = options => this.#animations.blink(this.#expressions.blinks, this.#still, options);
-    const player = new ScenePlayer(this.#parts, this.#expressions, move, blink, rotors);
+    const player = new ScenePlayer({ parts: this.#parts, expressions: this.#expressions,
+      move: (x, y, z, lean) => this.#sceneMotion(x, y, z, lean), blink, rotors,
+      effect: (name, options) => this.#effects.play(name, options, this.#still),
+      speech: (text, options) => this.#speak(text, options, true),
+      placeSpeech: () => this.#speech.place(),
+      audio: cue => this.#audioCue(cue),
+    });
     this.#idle = new IdleMotion(this.#parts, this.#expressions, move, blink, rotors);
     this.#personality = new Personality(player, (type, detail) => {
       if (type !== 'schedule') this.#syncIdle();
@@ -84,9 +116,11 @@ export class BuzzAssistant extends HTMLElement {
   get mood() { return this.#expressions.mood; }
   get settings() { return { ...this.#settings }; }
   get position() { return this.#movement.position(); }
+  get face() { return this.#expressions.face; }
+  get depth() { return this.#depth.pose; }
   get personalityStatus() {
-    const { scene, status, nextAt } = this.#personality;
-    return { scene, status, nextAt, blocked: this.#sceneBlock() };
+    const { scene, status, nextAt, progress } = this.#personality;
+    return { scene, status, nextAt, progress, blocked: this.#sceneBlock() };
   }
 
   get #still() {
@@ -105,13 +139,19 @@ export class BuzzAssistant extends HTMLElement {
     const trackScroll = event => {
       if (event.composedPath().includes(this.#parts.bubble)) return;
       this.#personality.cancel('viewport-changed');
+      this.#depth.cancel();
+      this.#depth.reflow();
       this.#speech.place();
     };
     view.addEventListener('scroll', trackScroll, { capture: true, passive: true, signal });
     this.ownerDocument.addEventListener('visibilitychange', () => this.#visibility(), { signal });
     this.#parts.button.addEventListener('click', () => {
+      if (this.#reactions.consumeClick()) return;
+      const wake = this.#settings.reactions && (this.state === 'sleeping' || this.#personality.scene === 'sleepy');
       this.#interrupt('interaction');
+      if (wake) this.wakeUp();
       emit(this, BUZZ_EVENTS.interact, { action: 'request-help' });
+      this.#react(wake ? 'wake' : 'click');
     }, { signal });
     this.#parts.dismiss.addEventListener('click', () => this.dismissSpeech(), { signal });
     this.#parts.bubble.addEventListener('keydown', event => {
@@ -143,6 +183,9 @@ export class BuzzAssistant extends HTMLElement {
     this.#inView = false;
     this.#media = null;
     this.#hiddenSince = null;
+    this.#reactions.stop();
+    this.#effects.clear();
+    this.#depth.cancel();
     this.#stopPointer();
     this.#syncActivity();
     this.#animations.cancelAll();
@@ -158,7 +201,9 @@ export class BuzzAssistant extends HTMLElement {
 
   #layout() {
     this.#personality.cancel('bounds-changed');
-    this.#movement.constrain(this.#settings);
+    this.#depth.cancel();
+    this.#depth.reflow();
+    this.#movement.constrain(this.#motionSettings());
     this.#speech.place();
   }
 
@@ -166,7 +211,7 @@ export class BuzzAssistant extends HTMLElement {
     const previous = this.#settings;
     this.#settings = readOptions(previous, options);
     if (previous.audioAdapter !== this.#settings.audioAdapter || !this.#settings.audioEnabled) this.#speech.stopAudio();
-    if (['tilt', 'motionIntensity', 'personality'].some(key => previous[key] !== this.#settings[key])) {
+    if (['tilt', 'motionIntensity', 'personality', 'audioAdapter', 'audioEnabled'].some(key => previous[key] !== this.#settings[key])) {
       this.#personality.cancel('reconfigured');
     }
     if (previous.boundary !== this.#settings.boundary) this.#observeBounds();
@@ -195,6 +240,13 @@ export class BuzzAssistant extends HTMLElement {
     this.#parts.button.inert = this.state === 'hidden';
     if (this.#connection && !still && this.#inView && followCursor) this.#startPointer();
     else this.#stopPointer();
+    const reactions = Boolean(this.#connection && !still && this.#inView && !this.#paused && this.#settings.reactions);
+    this.toggleAttribute('data-buzz-reactions', reactions);
+    this.#reactions.update(reactions);
+    if (still || !this.#inView || this.#paused) {
+      this.#effects.clear();
+      this.#depth.cancel();
+    }
     if (still) this.#speech.finishTyping();
     this.#syncActivity(reschedule);
     if (this.ownerDocument.hidden || this.#settings.reducedMotion || this.#media?.matches) this.#animations.finishAll();
@@ -217,8 +269,8 @@ export class BuzzAssistant extends HTMLElement {
     if (this.#settings.reducedMotion || this.#media?.matches) return 'reduced-motion';
     if (this.state !== 'idle') return this.state;
     if (this.#paused) return 'host-paused';
-    if (this.#speech.active) return 'speaking';
-    if (this.#animations.busy) return 'animating';
+    if (this.#speech.active && !this.#sceneSpeech) return 'speaking';
+    if (this.#dragging || this.#depth.active || this.#animations.busy) return 'animating';
     return null;
   }
 
@@ -237,7 +289,77 @@ export class BuzzAssistant extends HTMLElement {
 
   #interrupt(reason = 'command') {
     this.#personality.cancel(reason);
+    this.#depth.cancel();
+    this.#animations.cancel('reaction');
     this.#syncActivity(true);
+  }
+
+  #motionSettings() {
+    return { ...this.#settings, scale: this.#settings.scale * this.#depth.scale,
+      rotation: this.#settings.tilt + this.depth.roll };
+  }
+
+  #fitDepth(desired, roll) {
+    if (!this.isConnected) return desired;
+    const rotation = this.#settings.tilt + roll;
+    const fit = this.#movement.availableScale(this.position, { ...this.#settings, rotation }) / this.#settings.scale;
+    return Math.min(desired, Math.max(Math.abs(rotation) > 17 ? .55 : 1, fit));
+  }
+
+  #sceneMotion(x, y, z, lean) {
+    const settings = this.#motionSettings();
+    const desired = perspectiveScale(clamp(z, -1, 1));
+    const travelScale = settings.scale * Math.min(1, desired);
+    const rotation = settings.rotation + lean;
+    const delta = this.#movement.relative(x, y, { ...settings, rotation, scale: travelScale });
+    const home = this.position;
+    const fit = this.#movement.availableScale({ x: home.x + delta.x * travelScale,
+      y: home.y + delta.y * travelScale }, { ...settings, rotation }) / settings.scale;
+    return { x: delta.x * travelScale / settings.scale, y: delta.y * travelScale / settings.scale,
+      scale: Math.min(desired, Math.max(Math.abs(rotation) > 17 ? .55 : 1, fit)) };
+  }
+
+  #audioCue(cue) {
+    const { audioEnabled, audioAdapter } = this.#settings;
+    if (!audioEnabled || typeof audioAdapter?.cue !== 'function') return;
+    void Promise.resolve().then(() => {
+      if (!cue.signal.aborted) return audioAdapter.cue(cue);
+    }).catch(() => {});
+  }
+
+  #react(trigger) {
+    if (!this.#settings.reactions || this.#still || this.#paused || !this.#inView) return false;
+    const passive = ['hover', 'nearby', 'rapid', 'playful'].includes(trigger);
+    if (passive && (this.#speech.active || this.#animations.busy || this.#depth.active || this.state !== 'idle')) return false;
+    this.#interrupt('interaction');
+    emit(this, BUZZ_EVENTS.reaction, { trigger });
+    if (this.#still || this.#paused) return false;
+    this.#expressions.overlay('reaction', REACTION_POSES[trigger]);
+    void this.#animations.play('reaction-' + trigger, 'reaction', [this.#parts.reaction],
+      [{ transform: 'none' }, { offset: .39, transform: 'translateY(-4px) rotate(2deg)' }, { transform: 'none' }],
+      { duration: passive ? 570 : 610, easing: 'ease-in-out' },
+      { onSettle: () => this.#expressions.overlay('reaction', null) });
+    return true;
+  }
+
+  #drag(phase, point) {
+    if (phase === 'start') {
+      this.#dragging = true;
+      this.#interrupt('interaction');
+      this.#movement.cancel();
+    } else if (phase === 'move') {
+      if (!this.isConnected || this.#still) return;
+      this.#movement.place(this.#movement.limit(point, this.#motionSettings()));
+      this.#speech.place();
+    } else {
+      this.#dragging = false;
+      this.#syncActivity();
+      if (phase === 'end' && this.isConnected) {
+        this.#depth.reflow();
+        emit(this, BUZZ_EVENTS.position, this.position);
+        this.#react('drop');
+      }
+    }
   }
 
   #startPointer() {
@@ -349,19 +471,25 @@ export class BuzzAssistant extends HTMLElement {
   flyTo(target, options = {}) {
     if (!this.#connection || this.state === 'hidden') return Promise.resolve(false);
     if (!options.signal?.aborted) this.#interrupt();
-    return this.#movement.fly(target, this.#settings, this.#still, options);
+    return this.#movement.fly(target, this.#motionSettings(), this.#still, options);
   }
 
   speak(text, options = {}) {
+    return this.#speak(text, options, false);
+  }
+
+  #speak(text, options, scene) {
     if (typeof text !== 'string') throw new TypeError('Buzz speech must be a plain-text string');
     if (!this.#connection || !text.trim() || this.state === 'hidden' ||
         (this.state === 'quiet' && options.proactive) || options.signal?.aborted) return false;
-    this.#interrupt('speaking');
+    if (!scene) this.#interrupt('speaking');
+    else if (this.#sceneSpeech) this.#speech.dismiss('replaced');
+    this.#sceneSpeech = scene;
     const { audioEnabled, audioAdapter } = this.#settings;
-    const audio = audioEnabled && audioAdapter && this.state !== 'quiet' && !this.ownerDocument.hidden
+    const audio = audioEnabled && typeof audioAdapter?.play === 'function' && this.state !== 'quiet' && !this.ownerDocument.hidden
       ? { adapter: audioAdapter, lang: this.closest('[lang]')?.lang || 'nl' } : null;
     const spoken = this.#speech.show(text, options, this.#still, audio);
-    if (spoken && this.#speech.active && !this.#still) {
+    if (spoken && !scene && this.#speech.active && !this.#still) {
       void this.#animations.gesture('speak', this.#parts.action, false, { signal: options.signal });
     }
     return spoken;
@@ -416,6 +544,9 @@ export class BuzzAssistant extends HTMLElement {
     this.cancelAnimations();
     this.#celebration = null;
     this.#speech.dismiss('reset');
+    this.#effects.clear();
+    this.#expressions.applyFace(null);
+    this.#depth.reset();
     this.setState('idle');
     this.#behavior.reset();
     this.setMood('friendly');
@@ -432,13 +563,39 @@ export class BuzzAssistant extends HTMLElement {
     });
     return staticSvg(this.#parts.svg, {
       tilt: this.#settings.tilt,
-      gaze: this.#expressions.gaze,
-      lid: this.#expressions.lid,
+      eyes: this.#expressions.view,
       blink,
     });
   }
 
+  setFace(patch, { replace = false } = {}) {
+    const face = validateFace(patch);
+    this.#interrupt();
+    const result = this.#expressions.applyFace(face, replace);
+    emit(this, BUZZ_EVENTS.face, result);
+    return result;
+  }
+
+  setDepth(input, options = {}) {
+    const pose = readDepth(input, this.depth);
+    if (!this.#connection || this.state === 'hidden' || options.signal?.aborted) return Promise.resolve(false);
+    this.#interrupt();
+    this.#movement.cancel();
+    return this.#depth.move(pose, options, this.#still);
+  }
+
+  playEffect(name, options = {}) {
+    readEffect(name, options);
+    if (!this.#connection || !this.#inView || this.#paused || this.ownerDocument.hidden ||
+        ['quiet', 'hidden'].includes(this.state) || options.signal?.aborted) return Promise.resolve(false);
+    this.#interrupt();
+    return this.#effects.play(name, options, this.#still);
+  }
+
+  cancelEffects() { this.#effects.clear(); }
+
   playScene(name, options = {}) { return this.#personality.play(name, options); }
+  playSceneDefinition(definition, options = {}) { return this.#personality.playDefinition(validateScene(definition), options); }
   playRandomScene(options = {}) { return this.#personality.random(options); }
   interruptScene() { return this.#personality.cancel('interrupted'); }
   resetScenes() {

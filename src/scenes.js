@@ -1,4 +1,6 @@
-// Paths use [fraction, x in CSS px, y in CSS px, lean in degrees, optional yaw].
+import { CINEMATIC_SCENES } from './cinematic-scenes.js';
+
+// Paths use [time, x, y, lean, yaw, z, pitch, opacity].
 // Beats specify the visual changes that persist until the next beat or scene end.
 const rest = [0, 0, 0, 0];
 const home = [1, 0, 0, 0];
@@ -38,7 +40,7 @@ export const SCENES = Object.freeze({
     label: 'Slaperig', duration: 4450, weight: 2, cooldown: 150000,
     path: [rest, [.24, 0, 3, -2], [.58, 0, 17, -5], [.76, 0, 16, -5], [.91, 0, -4, 1], home],
     beats: [
-      [0, { lid: .68 }], [.17, { lid: .35, mouth: 'yawn', rotors: .78 }],
+      [0, { lid: .68 }], [.17, { lid: .35, mouth: 'yawn', rotors: .78, cue: 'yawn' }],
       [.43, { mood: 'sleeping', lid: 1, mouth: null, gaze: [0, 0], rotors: .48 }],
       [.76, { mood: 'friendly', lid: .22, rotors: .87 }], [.89, { lid: 1, blink: true, rotors: 1 }],
     ],
@@ -109,6 +111,7 @@ export const SCENES = Object.freeze({
     beats: [[0, { mood: 'excited', effect: 'wave' }], [.55, { mood: 'friendly', blink: true }],
       [.88, { effect: null }]],
   },
+  ...CINEMATIC_SCENES,
 });
 
 export const PERSONALITIES = Object.freeze({
@@ -119,5 +122,5 @@ export const PERSONALITIES = Object.freeze({
 
 export const SCENE_CATALOG = Object.freeze(Object.fromEntries(
   Object.entries(SCENES).map(([name, { label, rare = false, weight, cooldown }]) =>
-    [name, Object.freeze({ label, rare, weight, cooldown })]),
+    [name, Object.freeze({ label, rare, weight, cooldown, cinematic: Object.hasOwn(CINEMATIC_SCENES, name) })]),
 ));
