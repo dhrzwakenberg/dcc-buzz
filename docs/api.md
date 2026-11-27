@@ -9,7 +9,8 @@ Import `src/buzz.js` to register `<buzz-assistant>`. The module also exports `Bu
 | `state`, `mood` | Current semantic state and expression |
 | `settings` | Copy of the current settings |
 | `position` | Last settled stage center as viewport coordinates `{ x, y }` in CSS pixels |
-| `personalityStatus` | `{ scene, status, nextAt, blocked }`. `scene` is the active name or `null`. `nextAt` is an epoch timestamp in milliseconds or `null`. `blocked` is a reason or `null`. |
+| `face`, `depth` | Copies of the current host face overrides and settled depth pose |
+| `personalityStatus` | `{ scene, status, nextAt, progress, blocked }`. `scene` is the active name or `null`. `nextAt` is an epoch timestamp in milliseconds or `null`. `progress` is from 0 to 1. `blocked` is a reason or `null`. |
 | `setState(state)` | Sets behavior and its entry mood. Returns the current state. `celebrating` starts a finite celebration. |
 | `setMood(mood)` | Changes the expression. Returns the current mood. |
 | `playAnimation(name, options?)` | Starts a [named animation](animation-library.md). Resolves to `true` on completion or `false` on cancellation or when unavailable. |
@@ -22,6 +23,11 @@ Import `src/buzz.js` to register `<buzz-assistant>`. The module also exports `Bu
 | `show()`, `hide()` | Change visibility immediately. Return the resulting state. |
 | `cancelAnimations()` | Cancels active finite animations, leaving ambient settings in place. |
 | `playScene(name, options?)` | Plays a scene from `SCENE_CATALOG`. Resolves to `true` on completion and `false` on interruption or when unavailable. |
+| `playSceneDefinition(definition, options?)` | Validates and plays a local [JSON scene](scene-director.md). |
+| `setFace(patch)` | Updates independent facial overrides and returns a copy. Pass `null` to clear them. |
+| `setDepth(patch, options?)` | Sets Z, pitch and roll independently of XY and scale. Resolves to a completion boolean. |
+| `playEffect(name, options?)` | Plays an effect from `EFFECT_CATALOG`. Resolves to a completion boolean. |
+| `cancelEffects()` | Removes attached and detached emitters immediately. |
 | `playRandomScene(options?)` | Previews a weighted regular scene other than the previous scene. Preview ignores cooldowns. |
 | `interruptScene()` | Requests cancellation and reports whether a scene was active. |
 | `resetScenes()` | Clears the active scene, its cooldown history and pending schedule. Starts a fresh schedule when eligible. |
@@ -36,11 +42,31 @@ Finite animation options include `duration` in milliseconds and `signal` as an `
 
 Scene options are `signal` and an optional `speed` multiplier (`0.5–12`, default `1`). A scene requires visible, idle Buzz and pauses for speech or an explicit animation. Quiet mode and the OS reduced-motion preference block scene playback. Preview buttons can play rare scenes while automatic easter eggs are disabled. `mood` and `state` describe the host pose and behavior during temporary scenes. The scene status is `running`, `scheduled`, `paused` or `disabled`.
 
+## Face
+
+`setFace({ left, right, mouth, accent })` accepts an independent eye object for each side. An eye can specify `shape`, `brow`, `x` (−12 to 12), `y` (−9 to 9), `scale` (0.45 to 1.6) and `lid` (0.08 to 1). The previous value persists for omitted fields. Pass `null` for one eye to clear its overrides. The module exports `EYE_SHAPES`, `BROWS`, `FACE_ACCENTS` and `MOUTH_SHAPES`. Use `default` to keep an eye’s original vector shape and mood proportions. Gaze tracking adds its offset to the individual eye positions.
+
+`mouth` and `accent` can be named values or `null`. Mouth overrides yield to active dialogue cues. A temporary scene or interaction leaves `face` unchanged. `exportSVG()` snapshots the displayed face without active emitters or hidden glyphs.
+
+Pass `{ replace: true }` as the second argument to apply a fresh face in one operation.
+
+## Depth and effects
+
+`setDepth()` accepts `z` (−1 to 1), `pitch` and `roll` (−24° to 24°). Positive depth grows toward the viewer when there is room. The projection respects the viewport and the configured boundary at the current XY position. The optional settings are `duration` in milliseconds, `overshoot` (default true), and `signal` as an `AbortSignal`. Reduced motion applies the target immediately. `settings.scale` still controls the base size.
+
+`playEffect()` accepts `duration` (90–4500 ms), `intensity` (0–2), `count` (1–30), `color` as a six-digit hex string, `attach` (`'buzz'` or `'stage'`), `position` as `{ x, y }`, and `signal`. An attached position is an offset relative to the effect’s anchor on Buzz. A detached position uses viewport CSS pixels. The optional `driftX` and `driftY` move an emitter outward from its anchor. The component uses a static preview under reduced motion and stops effects in quiet mode, on hiding or on removal. Fictional error cards always stay on the digital display.
+
+## Reactions
+
+Enable `configure({ reactions: true })` for hover, click, double-click, rapid motion, playful reversal, prolonged proximity, drag-and-drop and tap-to-wake. The original request-help event still fires on ordinary activation. A drag releases on expiry of the pointer, loss of focus or a component pause, and the final position stays within the movement bounds.
+
 ## Speech options
 
 `speak()` accepts `duration` (milliseconds, default 7500, 0 persists), `typing` (default false), `proactive` (default false), `avoid` (an element or array of elements), and `signal` (an `AbortSignal`). The timeout includes typing time. Text is read in full by the live region and rendered literally in the bubble. Closing the bubble is available by button, Escape while focused inside it, or `dismissSpeech()`. The renderer chooses the viewport position with the least overlap with the face and supplied controls.
 
 The component ships with silent speech. Hosts can supply `audioAdapter: { play({ text, lang, signal, onMouth }) { … } }` and opt in with `audioEnabled: true`. The adapter can return a promise for playback and should stop its resources when `signal` aborts. It may call `onMouth('narrow' | 'round' | 'wide' | 'yawn' | null)` to override visual mouth cues during playback. `lang` comes from the closest HTML language attribute, with `nl` as the fallback. Dismissal, replacement, page hiding, disconnect and quiet mode stop the adapter. A failed adapter leaves the text bubble readable.
+
+An adapter may also implement `cue({ name, scene, speed, signal })` for synchronized scene audio. Cue-only adapters are supported. Buzz supplies cue identifiers and timings, while the host owns audio assets and respects the abort signal.
 
 ## Configuration
 
@@ -64,7 +90,8 @@ The component ships with silent speech. Hosts can supply `audioAdapter: { play({
 | `sceneCooldowns` | `{}` | Scene name to cooldown (`0–3600000` ms) |
 | `easterEggs` | `true` | Permits rare autonomous picks |
 | `audioEnabled` | `false` | Enables the supplied audio adapter |
-| `audioAdapter` | `null` | Object with `play()`, or `null` |
+| `audioAdapter` | `null` | Object with `play()`, `cue()`, or both |
+| `reactions` | `false` | Enables optional pointer reactions and drag |
 
 Numeric values outside the supported ranges are clamped. Set the element's CSS `width` to fit the host layout. CSS custom properties `--buzz-focus`, `--buzz-bubble-bg`, `--buzz-bubble-text` and `--buzz-bubble-border` allow host styling.
 
@@ -84,6 +111,9 @@ These are bubbling, composed `CustomEvent`s with a frozen `detail` object. Speec
 | `buzz-speechstart` | `{ proactive }` |
 | `buzz-speechend` | `{ reason }`, including `dismissed`, `timeout`, `replaced`, `cancelled`, `quiet`, `hidden`, `reset` or `disconnected` |
 | `buzz-interact` | `{ action: 'request-help' }` on clicking Buzz or activating the focused character with the keyboard |
-| `buzz-scenestart` | `{ name, source }`, with `manual` or `autonomous` source |
-| `buzz-sceneend` | `{ name, source, status, reason }`, with `finished` or `cancelled` status |
+| `buzz-scenestart` | `{ name, label, source }`, with `manual` or `autonomous` source |
+| `buzz-sceneend` | `{ name, label, source, status, reason }`, with `finished` or `cancelled` status |
 | `buzz-sceneschedule` | `{ status, nextAt, reason }` when eligibility or the next timestamp changes |
+| `buzz-facechange` | Current host face override |
+| `buzz-depthchange` | `{ z, pitch, roll }` after a manual depth change settles |
+| `buzz-reaction` | `{ trigger }` for a visual interaction reaction |

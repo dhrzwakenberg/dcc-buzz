@@ -41,3 +41,5 @@ Play scenes with `playScene(name)` or preview them in the Personality Lab. They 
 | `digital-bug` | Follows a tiny digital bug with its eyes |
 | `paperclip-tribute` | Spots a temporary paperclip outline |
 | `welcome-back` | Gives a brief visual greeting |
+
+Studio Labs also includes fifteen [cinematic scenes](scene-director.md). The original scenes and `playAnimation()` names remain available.

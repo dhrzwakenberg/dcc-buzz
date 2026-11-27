@@ -22,6 +22,8 @@ Choose a face or state under **Karakter**, try gestures and tune motion under **
 
 Open **Personality Lab** to play any of the 14 scenes, select a personality or adjust timing, weights and cooldowns. Use **Demomodus** for 3–7 second intervals at the default activity level. Normal Balanced timing is 20–60 seconds before cooldowns.
 
+Open **Studio Labs** to style each eye and mouth, try 2.5D movement, preview any of the 20 effects, or play any of the 29 scenes. Scene Lab can run a sequence or preview locally pasted scene JSON. Enable **Speelse reacties en slepen** in **Karakter** to try hover, drag and wake reactions.
+
 ## Embed Buzz
 
 Serve `src/` beside your page, preserving its file structure. Import the module after the element or use a deferred module script.
@@ -47,6 +49,7 @@ See the [integration example](examples/index.html) and the [public API](docs/api
 - [Architecture](docs/architecture.md)
 - [State machine](docs/state-machine.md)
 - [Animation library](docs/animation-library.md)
+- [Scene Director and JSON format](docs/scene-director.md)
 - [Development instructions](AGENTS.md)
 - [Changelog](CHANGELOG.md)
 
