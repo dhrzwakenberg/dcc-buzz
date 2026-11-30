@@ -21,7 +21,7 @@ const glyphs = {
   charge: line('M-2-8-6 1h6l-2 7 8-10h-6l2-6'),
   code: '<text text-anchor="middle" y="3" font-size="9" font-family="monospace" font-weight="700">01</text>',
   error: '<rect x="-47" y="-15" width="94" height="30" rx="4" fill="#232936" stroke="currentColor" stroke-width="1.2"/>' +
-    '<text x="0" y="-3" text-anchor="middle" font-size="7" font-family="system-ui,sans-serif" font-weight="700">BUZZ · SIMULATIE</text>' +
+    '<text x="0" y="-3" text-anchor="middle" font-size="7" font-family="system-ui,sans-serif" font-weight="700">Buzz · SIMULATIE</text>' +
     '<text x="0" y="8" text-anchor="middle" font-size="8" font-family="system-ui,sans-serif">Fictieve fout</text>',
   thought: '<ellipse rx="19" ry="11" fill="#232936" stroke="currentColor"/><circle cx="-13" cy="12" r="3"/><circle cx="-19" cy="17" r="1.5"/>' +
     '<circle cx="-7" r="1.5"/><circle r="1.5"/><circle cx="7" r="1.5"/>',

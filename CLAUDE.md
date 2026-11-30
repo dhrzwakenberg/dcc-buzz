@@ -1,3 +1,5 @@
 # Claude Code instructions
 
-[AGENTS.md](AGENTS.md) is the canonical source of development instructions for this repository.
+@AGENTS.md
+
+Use [AGENTS.md](AGENTS.md) as the primary source of development instructions for this repository.

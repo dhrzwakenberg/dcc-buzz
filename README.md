@@ -1,8 +1,23 @@
-# Buzz — The Drone Assistant
+# DCC Buzz
 
-**Your coding co-pilot.** Buzz is an animated quadcopter for Saxion's Drone Coding Challenge. The browser component provides nine expressions, movement, speech bubbles and a quiet mode. The host chooses how Buzz responds to learners.
+DCC Buzz provides the animated browser character for Buzz, the Drone Coding Challenge learning assistant. The component includes expressions, motion, speech bubbles and a quiet mode. The host chooses how and when Buzz responds.
 
-## Run Buzz Playground
+## Part of Drone Coding Challenge
+
+Drone Coding Challenge (DCC) teaches beginners to program with the Bitcraze Crazyflie. Buzz is the learning assistant.
+
+| Component | Responsibility |
+| --- | --- |
+| [DCC Course](https://github.com/dhrzwakenberg/drone-coding-challenge) | Dutch lessons, challenges, examples, illustrations and instructor materials. |
+| [DCC Studio](https://github.com/dhrzwakenberg/dcc-studio) | Local learning application, simulator, Python editor and drone services. |
+| **DCC Buzz** | Buzz browser character, animation, expressions and Buzz Playground. |
+| [DCC Buzz Brain](https://github.com/dhrzwakenberg/dcc-buzz-brain) | Local conversation and coaching, course context and Buzz Brain Lab. |
+
+See the [shared DCC standards](https://github.com/dhrzwakenberg/drone-coding-challenge/blob/main/instructor/DCC-STANDARDS.md) (course repository access required).
+
+Buzz Playground and the standalone integration example are available in this repository. The Playground simulates Studio events. Buzz Brain Lab embeds a pinned copy of the character.
+
+## Getting started
 
 From the repository root, serve the files with a local HTTP server. On Windows PowerShell:
 
@@ -18,7 +33,7 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 Open [Buzz Playground](http://127.0.0.1:8000/playground/) in a modern browser. Keep the local server running for the module and stylesheet requests. The Playground has no installation or build step and works without internet access.
 
-Choose a face or state under **Karakter**, try gestures and tune motion under **Beweging**, or send a custom message under **Spraak**. Click the preview or focus it and press the arrow keys to move Buzz. The DCC Studio buttons simulate application events. **Exporteer SVG** downloads the current static face and tilt.
+Choose a face or state under **Karakter**, try gestures and tune motion under **Beweging**, or send a custom message under **Spraak**. Click the preview or focus it and press the arrow keys to move Buzz. The DCC Studio controls simulate events that a host could send. **Exporteer SVG** downloads the current static face and tilt.
 
 Open **Personality Lab** to play any of the 14 scenes, select a personality or adjust timing, weights and cooldowns. Use **Demomodus** for 3–7 second intervals at the default activity level. Normal Balanced timing is 20–60 seconds before cooldowns.
 
@@ -40,7 +55,7 @@ Serve `src/` beside your page, preserving its file structure. Import the module 
 </script>
 ```
 
-See the [integration example](examples/index.html) and the [public API](docs/api.md). Studio can call `buzz.pauseAutonomy()` during a lesson event, then `buzz.pauseAutonomy(false)`. It can use `buzz.setState('quiet')` to suppress motion, proactive speech and audio. Buzz is independently usable with host-authored hints.
+See the [integration example](examples/index.html) and the [public API](docs/api.md). A host can call `buzz.pauseAutonomy()` during a lesson event, then `buzz.pauseAutonomy(false)`. It can use `buzz.setState('quiet')` to suppress motion, proactive speech and audio. Buzz is independently usable with host-authored hints.
 
 ## Development
 

@@ -32,4 +32,4 @@ Use CSS for expression transitions and rotor rotation. Use the Web Animations AP
 
 The component loads its local stylesheet through a Shadow DOM stylesheet link. Serve the whole `src/` directory, preserving relative paths. The optional speech popover uses the browser top layer to escape overflow clipping. The fallback uses fixed positioning.
 
-Studio owns the learning engine, lesson and hint content, opt-outs, cooldowns and timing. It can translate its events into component calls, including `setState('quiet')` during flight. Buzz receives no editor or drone-control capabilities.
+[DCC Course](https://github.com/dhrzwakenberg/drone-coding-challenge) owns lesson material. A host controls lesson state, hint timing, opt-outs and cooldowns. [Buzz Brain Lab](https://github.com/dhrzwakenberg/dcc-buzz-brain) maps coaching responses to the pinned character API. A future [DCC Studio](https://github.com/dhrzwakenberg/dcc-studio) host can translate its own events into calls such as `setState('quiet')` during flight. The character API exposes animation and speech; editor actions and drone commands remain the host's responsibility.

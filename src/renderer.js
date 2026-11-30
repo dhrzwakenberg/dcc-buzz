@@ -182,7 +182,7 @@ export function staticSvg(svg, { tilt, eyes, blink }) {
   picture.removeAttribute('aria-hidden');
   picture.removeAttribute('focusable');
   picture.setAttribute('role', 'img');
-  picture.setAttribute('aria-label', 'Buzz — The Drone Assistant');
+  picture.setAttribute('aria-label', 'Buzz — leerassistent');
   picture.setAttribute('width', '360');
   picture.setAttribute('height', '245');
   picture.querySelector('[data-part="tilt"]').setAttribute('transform', 'rotate(' + tilt + ' 180 120)');

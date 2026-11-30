@@ -1,8 +1,23 @@
-# AGENTS.md
+# DCC Buzz agent instructions
 
-## Purpose and scope
+## Ecosystem context
 
-Buzz is the original, animated learning companion for Saxion's Drone Coding Challenge. Develop Buzz and Buzz Playground in this repository. Treat the [DCC course repository](https://github.com/dhrzwakenberg/drone-coding-challenge) as a read-only reference. The host chooses how and when Buzz helps learners and when to activate quiet mode.
+Drone Coding Challenge (DCC) teaches beginners to program with the Bitcraze Crazyflie. Buzz is the learning assistant.
+
+| Component | Responsibility |
+| --- | --- |
+| [DCC Course](https://github.com/dhrzwakenberg/drone-coding-challenge) | Dutch lessons, challenges, examples, illustrations and instructor materials. |
+| [DCC Studio](https://github.com/dhrzwakenberg/dcc-studio) | Local learning application, simulator, Python editor and drone services. |
+| **DCC Buzz** | Buzz browser character, animation, expressions and Buzz Playground. |
+| [DCC Buzz Brain](https://github.com/dhrzwakenberg/dcc-buzz-brain) | Local conversation and coaching, course context and Buzz Brain Lab. |
+
+See the [shared DCC standards](https://github.com/dhrzwakenberg/drone-coding-challenge/blob/main/instructor/DCC-STANDARDS.md) (course repository access required).
+
+Work in the repository assigned to the task. Changes across repositories require explicit approval.
+
+## Repository responsibilities and sources of truth
+
+Develop the Buzz character and Buzz Playground here. The host chooses when Buzz helps learners and when to activate quiet mode. Read the [README](README.md), [public API](docs/api.md), [architecture](docs/architecture.md) and [character design](docs/character-design.md) before touching those areas. Playground controls simulate Studio events. DCC Buzz Brain's standalone Lab uses the public character API from a pinned revision.
 
 ## Character
 
@@ -29,8 +44,18 @@ Buzz is the original, animated learning companion for Saxion's Drone Coding Chal
 - Buzz is a curious, patient teammate. Offer questions and small hints that invite learners to reason and experiment. Use wit sparingly and acknowledge uncertainty.
 - Keep code execution, editor writes, drone communications, flight control, safety decisions and AI services outside this component. Leave the physical drone-control stack and unrelated repositories alone.
 
-## Validation and delivery
+## Development workflow
+
+- Check the branch, working tree and relevant documentation before editing. Preserve existing collaborator changes and work from the agreed base.
+- Keep one logical change per task. Use the repository's agreed branch and review workflow and focused English commit messages. Obtain approval before changing architecture, dependencies, public contracts, deployment or another repository.
+- Human maintainers decide on integration and releases. Push changes only with authorization.
+
+## Testing and validation
 
 Run the browser suite and review the Playground in both themes and at narrow and wide sizes. Exercise animations, interruption, quiet and reduced-motion behavior, teardown, input safety, SVG export and local-only operation. Report the browser and OS tested and any gaps.
 
 Update the integration API and behavior and animation docs when contracts change. Commit in focused increments. Keep deployment manual and obtain authorization before publishing or changing visibility. Obtain ownership and distribution agreement before adding a license.
+
+## Required handover
+
+Report the scope, files and commits, validation commands and results, known gaps, decisions and any follow-up that needs human review. Review the diff before delivery.
